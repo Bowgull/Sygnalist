@@ -127,12 +127,12 @@ func order() {
 /// The one place Today's order is decided.
 func groups() {
     let t = state(fixture("today"))!.today(now: state(fixture("today"))!.at)
-    same(t.sections().map(\.title), ["Needs you", "People", "Ready to apply", "Resumes to check", "Yours to send", "Working on it", "New jobs"], "the groups, in order")
+    same(t.sections().map(\.title), ["Needs you", "People", "Working on it", "Ready to apply", "Resumes to check", "Yours to send", "New jobs"], "the groups, in order")
     var opened = Today.Opened(); opened.adders = true
     let all = t.sections(opened: opened).flatMap(\.items); same(Set(all.map(\.id)).count, all.count, "nothing is in two groups")
-    same(all.count, t.waiting + t.reading.count + t.sending.count + t.making.count + t.jobs.count, "and nothing is left out")
+    same(all.count, t.waiting + t.reading.count + t.sending.count + t.making.count + 1 + t.jobs.count, "and nothing is left out: the line is one card")
     same(Today().sections().count, 0, "an empty day has none")
-    let landed = Today().sections(landed: t.sending); same([landed.count, landed[0].count, landed[0].items.count], [1, 0, 1], "one that just went shows, and isn't counted as work")
+    let landed = Today().sections(landed: state(fixture("today"))!.needs.filter(\.isSending)); same([landed.count, landed[0].count, landed[0].items.count], [1, 0, 1], "one that just went shows, and isn't counted as work")
 }
 
 /// Every answer on one sheet.
@@ -215,13 +215,37 @@ func connections() {
 /// A job that rules him out, and one that is gone.
 func ruledOut() {
     let s = state(fixture("today"))!, t = s.today(now: s.at)
-    let no = t.making.first { $0.company == "Moonbarrel" }!, failed = t.making.first { $0.company == "Copperwren" }!
-    same(no.problem, "Needs a nursing licence. Tap to make it anyway", "a must-have rules him out: the reason, then anyway")
-    same(failed.problem, "The page didn't load. Tap to try again", "anything else is another try"); same(Tap.retry(no).path, "retry", "with the same key")
+    let failed = t.making.first { $0.company == "Copperwren" }!
+    same(failed.problem, "The page didn't load. Tap to try again", "what stopped can go again"); same(Tap.retry(failed).path, "retry", "with a tap")
     let gone = s.needs.first { $0.title == "Dapplegate" }!
     same(gone.block, .closed, "the job is gone"); same(gone.block?.move, .wait, "with nothing to try again"); same(gone.tag.word, "Closed", "its word"); same(gone.rowLine.text, "The job is gone", "its line")
     let order = state(edited("today") { o in o["fresh"] = Array((o["fresh"] as! [Any]).reversed()) })!
     same(order.today(now: order.at).jobs.map(\.company), t.jobs.map(\.company).reversed(), "whatever order the Mac sends is the order shown")
+}
+
+/// The line: one card for all the Mac is doing.
+func workLine() {
+    let s = state(fixture("today"))!, l = s.line!, t = s.today(now: s.at)
+    same(l.head(wait: nil, linkedin: nil).title, "Finding people at Galepost", "what it is on"); same(l.head(wait: nil, linkedin: nil).line, "3 waiting", "and how many wait")
+    same(l.waiting.map(\.words), ["Apply to Otterby", "Add Ottoline Graves", "Make a resume for Kitepaper"], "the rest, in the Mac's order")
+    same(l.line(l.waiting[1], linkedin: "Next one at 3 PM"), "Next one at 3 PM", "LinkedIn says when"); same(l.line(l.waiting[0], linkedin: "Next one at 3 PM"), "Client Success Lead", "only on its own rows")
+    let part = l.running!.part(now: s.at); check(part > 0.3 && part < 0.4, "the bar"); same(l.running!.part(now: s.at + 9999), 0.96, "which never says done")
+    let titles = t.sections().map(\.title); same(titles.firstIndex(of: "Working on it").map { titles[$0 + 1] }, "Ready to apply", "right above Ready to apply")
+    let work = t.sections().first { $0.title == "Working on it" }!; same(work.items.map(\.id), ["line", "making prep000001"], "one card, and what stopped"); same(work.count, 5, "all counted")
+    func after(_ taps: Tap...) -> WorkLine? { s.applying(taps, now: s.at).line }
+    same(after(.line(.pause))!.head(wait: nil, linkedin: nil).line, "Pausing after this one", "pause"); same(after(.line(.pause), .line(.start))!.paused, false, "and start")
+    same(after(.line(.next, l.rows[3]))!.waiting.map(\.title), ["Kitepaper", "Otterby", "Ottoline Graves"], "do next goes behind the one running")
+    same(after(.line(.out, l.rows[1]))!.waiting.count, 2, "take out"); same(after(.line(.out, l.rows[0]))!.rows.count, 4, "never the one running")
+    same(after(.line(.stop, l.rows[0]))!.head(wait: nil, linkedin: nil).line, "Stopping", "stop"); same(after(.line(.stop, l.rows[1]))!.stopping, false, "only the one running")
+    same(after(.apply(s.fresh[0]))!.rows.last?.words, "Make a resume for " + s.fresh[0].company, "a new tap joins the end at once")
+    let idle = state(edited("today") { o in var x = o["line"] as! [String: Any]; x["rows"] = (x["rows"] as! [[String: Any]]).dropFirst().map { $0 }; x["paused"] = true; o["line"] = x })!
+    same(idle.line!.head(wait: "Paused", linkedin: nil).title, "Paused", "nothing running"); same(idle.line!.head(wait: "Paused", linkedin: nil).line, "3 waiting", "and paused")
+    let old = state(edited("today") { o in o["line"] = nil })!, ot = old.today(now: old.at)
+    check(old.line == nil && ot.making.count == 3 && ot.sending.count == 1, "a Mac that has no line shows its rows as before"); same(ot.sections().map(\.title).last { $0 != "New jobs" }, "Working on it", "at the end")
+    check(!state(edited("clear") { o in o["line"] = ["rows": [["id": "ask-1", "k": "zzz", "t": "X"], ["k": "no id"]]] })!.today().isClear, "work in line is not clear")
+    var two = Twice(); let at = Date(timeIntervalSince1970: 1000)
+    check(!two.tap("a", at: at) && two.isArmed("a", at: at), "the first tap arms"); check(!two.tap("a", at: at + 0.3), "a double tap is one tap"); check(two.tap("a", at: at + 0.6), "the second runs it"); check(!two.isArmed("a", at: at + 0.7), "once")
+    check(!two.tap("a", at: at + 10) && !two.tap("a", at: at + 15.1), "after five seconds it starts over"); check(!two.tap("b", at: at + 16) && !two.isArmed("a", at: at + 16), "another key lets go of the first")
 }
 
 /// One card of a kind is laid out, the rest are one line each.
@@ -330,7 +354,7 @@ func messages() {
 func resumes() {
     let s = state(fixture("today"))!, t = s.today(now: s.at)
     same(t.ready.map(\.title), ["Cinderbell"], "ready"); same(t.check.map(\.title), ["Maplewhim", "Dapplegate"], "to check")
-    same(Set(t.own.map(\.title)), ["Plumtrail", "Harborlight Desk"], "his to send"); same(t.sending.map(\.title), ["Otterby"], "the Mac has it")
+    same(Set(t.own.map(\.title)), ["Plumtrail", "Harborlight Desk"], "his to send"); check(t.sending.isEmpty && t.line!.waiting.contains { $0.title == "Otterby" }, "the Mac has it, so it is in the line")
     func card(_ change: (inout [String: Any]) -> Void) -> Card {
         state(edited("today") { o in
             var c = (o["needs"] as! [[String: Any]]).first { $0["title"] as? String == "Cinderbell" }!; change(&c); o["needs"] = [c]

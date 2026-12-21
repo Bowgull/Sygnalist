@@ -136,7 +136,15 @@ final class Taps: Driver {
         open("today"); let skip = any("skip-21dd55ff53")
         reach(skip).doubleTap(); gone(skip, "gone after one tap"); XCTAssertFalse(text("wasn't sent").exists)
         reach(any("folded-job-ddd6cab933")).tap(); reach(any("make-ddd6cab933")).tap(); gone(any("make-ddd6cab933"), "it moves to what the Mac is working on")
-        reach(text("Beaconberry"), up: true); shot("taps-making")
+        XCTAssert(reach(any("line"), up: true).label.contains("waiting")); shot("taps-making")
+    }
+    /// Two taps for each key on the line, and a double tap is only one.
+    func testLine() {
+        open("today"); reach(any("line")).tap(); reach(any("line-row-2")); shot("line-open")
+        any("line-row-2").tap(); let up = any("line-do-next"); reach(up).doubleTap(); XCTAssert(up.exists, "a double tap doesn't run it"); XCTAssertEqual(up.label, "Tap again"); shot("line-armed")
+        Thread.sleep(forTimeInterval: 1); up.tap(); gone(up, "the second tap does"); XCTAssert(any("line-row-1").label.contains("Ottoline"), "it moved up")
+        let stop = any("line-stop-this-one"); reach(stop, up: true).tap(); XCTAssertEqual(stop.label, "Tap again to stop"); Thread.sleep(forTimeInterval: 6); XCTAssertEqual(stop.label, "Stop this one", "it lets go by itself")
+        any("line-pause").tap(); XCTAssert(text("Pausing after this one").waitForExistence(timeout: 5)); shot("line-paused")
     }
     /// Offline, tapped, killed, opened again with the Mac back: the tap goes.
     func testKilledOffline() {

@@ -23,6 +23,8 @@ enum Icon: String, CaseIterable {
     case tick = "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-10a3 3 0 0 1 3 -3zM8 12l3 3 5-6"
     case mail = "M3 6h18v12H3zM3 7l9 7 9-7"
     case key = "M4 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 12h9M18 12v4"
+    case start = "M8 5l11 7-11 7z"
+    case up = "M12 19V6M6 11l6-6 6 6"
     case again = "M19.5 12a7.5 7.5 0 1 1 -2.2 -5.300M19.500 3.500v4h-4"
     case pause = "M9 5v14M15 5v14"
 }

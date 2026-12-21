@@ -198,7 +198,7 @@ struct PickCard: View {
         case "sent": HStack(spacing: 4) { IconView(.check); Text("Asked") }.font(.rf(15, .bold)).foregroundColor(Look.leaf).frame(minHeight: 48)
         default:
             HStack(spacing: 6) {
-                Button { store.tap(.person(card, i, add: true)) } label: { HStack(spacing: 5) { IconView(.plus); Text(p.state == "failed" ? "Again" : "Add").fixedSize() } }
+                Button { store.tap(.person(card, i, add: true)) } label: { HStack(spacing: 5) { IconView(.plus); Text(p.state == "failed" ? "Try again" : "Add").fixedSize() } }
                     .buttonStyle(KeyStyle(kind: .leaf)).accessibilityLabel("Add \(p.name)")
                 Button { store.tap(.person(card, i, add: false)) } label: { IconView(.x) }.buttonStyle(KeyStyle(kind: .no, square: true)).accessibilityLabel("Pass on \(p.name)")
             }

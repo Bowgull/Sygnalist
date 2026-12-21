@@ -449,7 +449,7 @@
     "answers": "95ee62bba781c9db"
    },
    "apply": {
-    "state": "applying"
+    "state": "queued"
    },
    "who": "",
    "coName": "Otterby",
@@ -522,7 +522,7 @@
   ],
   "counts": {
    "toApply": 4,
-   "gettingReady": 2,
+   "gettingReady": 1,
    "readyForYou": 6,
    "applied": 11,
    "confirmed": 2,
@@ -539,18 +539,6 @@
     "c51d22f001"
    ],
    "gettingReady": [
-    {
-     "id": "b4c437371a",
-     "company": "Moonbarrel",
-     "role": "Patient Success Manager",
-     "status": "gettingReady",
-     "at": 1907436240000,
-     "url": "https://jobs.example.com/moonbarrel/jobs/44000070",
-     "pay": "$80,000 to $92,000",
-     "where": "Remote, Canada",
-     "posted": "1d",
-     "logo": "/jobs/logo/moonbarrel.png?v=1"
-    },
     {
      "id": "966fdf6154",
      "company": "Kitepaper",
@@ -877,17 +865,6 @@
  "mailAt": 1907435100000,
  "preparing": [
   {
-   "id": "b4c437371a",
-   "title": "Moonbarrel",
-   "kind": "resume",
-   "status": "failed",
-   "error": "Needs a nursing licence",
-   "started": null,
-   "anyway": true,
-   "typical": 150000,
-   "logo": "/jobs/logo/moonbarrel.png?v=1"
-  },
-  {
    "id": "966fdf6154",
    "title": "Kitepaper",
    "kind": "resume",
@@ -923,7 +900,45 @@
   "note": "",
   "wait": ""
  },
- "queueWait": "",
+ "queueWait": "Waits for the job before it",
+ "line": {
+  "rows": [
+   {
+    "id": "prep-people0002",
+    "k": "people",
+    "t": "Galepost",
+    "s": "",
+    "typical": 180000,
+    "t0": 1907436235000,
+    "logo": "/jobs/logo/galepost.png?v=1"
+   },
+   {
+    "id": "apply-9031c54150",
+    "k": "apply",
+    "t": "Otterby",
+    "s": "Client Success Lead",
+    "typical": 420000,
+    "logo": "/jobs/logo/otterby.png?v=1"
+   },
+   {
+    "id": "send-add0001",
+    "k": "add",
+    "t": "Ottoline Graves",
+    "s": "Head of Merchants",
+    "typical": 90000
+   },
+   {
+    "id": "prep-966fdf6154",
+    "k": "resume",
+    "t": "Kitepaper",
+    "s": "",
+    "typical": 180000,
+    "logo": "/jobs/logo/kitepaper.png?v=1"
+   }
+  ],
+  "paused": false,
+  "stopping": false
+ },
  "folk": [
   {
    "name": "Maya Lindqvist",

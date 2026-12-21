@@ -48,6 +48,18 @@ final class FixtureWire: Wire, @unchecked Sendable {
         case "retry":
             if let n { let c = needs.remove(at: n); making.append(["id": id, "title": c["title"]!, "kind": "reply", "read": true, "status": "preparing", "started": (state["at"] as! Double) - 2000, "typical": 180000, "logo": c["logo"] ?? NSNull()]) }
             else if let i = making.firstIndex(where: { $0["id"] as? String == id }) { making[i]["status"] = "queued"; making[i]["error"] = nil } else { return false }
+        case "line":
+            guard var l = state["line"] as? [String: Any], var rows = l["rows"] as? [[String: Any]] else { return false }
+            let i = rows.firstIndex { $0["id"] as? String == id }
+            switch b["what"] as? String {
+            case "pause": l["paused"] = true
+            case "start": l["paused"] = false
+            case "next": guard let i, i > 0 else { return false }; rows.insert(rows.remove(at: i), at: 1)
+            case "out": guard let i, i > 0 else { return false }; rows.remove(at: i)
+            case "stop": guard i == 0 else { return false }; l["stopping"] = true
+            default: return false
+            }
+            l["rows"] = rows; state["line"] = l
         case "act": guard let n else { return false }; needs.remove(at: n)
         case "approve": guard n != nil else { return false }; set("send", "state", "sending")
         case "change": guard let n else { return false }; needs[n]["draft"] = b["text"]

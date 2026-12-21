@@ -21,6 +21,7 @@ extension Today.Item {
         switch self {
         case .reading(let m): return line(m.person, "Reading it", m.logo)
         case .making(let m): return line(m.title, m.hasFailed ? m.problem.components(separatedBy: ". Tap")[0] : m.isMaking ? m.doing : "In line", m.logo)
+        case .line(let l): let h = l.head(wait: nil, linkedin: nil); return line(h.title, h.line, (l.running ?? l.waiting.first)?.logo)
         case .landed(let c): return line(c.title, "Applied", c.logo)
         case .sending(let c): return line(c.title, "Applying", c.logo)
         case .after(let c): return line(c.name, "How did it go?", c.logo)

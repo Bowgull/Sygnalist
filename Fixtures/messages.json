@@ -352,6 +352,11 @@
   "wait": ""
  },
  "queueWait": "",
+ "line": {
+  "rows": [],
+  "paused": false,
+  "stopping": false
+ },
  "folk": [
   {
    "name": "Maya Lindqvist",

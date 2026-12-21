@@ -47,7 +47,7 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// How long it may wait for the Mac. A scan he asked for an hour ago is no longer what he wants.
-    public var patience: TimeInterval { ["scan", "stop"].contains(path) ? 30 * 60 : 24 * 3600 }
+    public var patience: TimeInterval { ["scan", "stop", "line"].contains(path) ? 30 * 60 : 24 * 3600 }
 
     func text(_ key: String) -> String? { if case .text(let v)? = body[key] { return v } else { return nil } }
     func list(_ key: String) -> [String]? { if case .list(let v)? = body[key] { return v } else { return nil } }
@@ -61,6 +61,7 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     var subject: String { path == "ask" ? "ask " + (company ?? "") : about ?? company ?? path }
     /// Typing again replaces what was typed before, while that still waits.
     var replaces: String? {
+        if path == "line", ["pause", "start"].contains(text("what")) { return "line" }
         guard ["note", "time", "change", "settings"].contains(path) else { return nil }
         return [path, about, company, text("key"), number("n").map(String.init)].map { $0 ?? "" }.joined(separator: "|")
     }
@@ -150,7 +151,7 @@ extension Tap {
     enum Look: Equatable { case go, landed, changed }
 
     /// The Mac has to be asked before this one goes: it is a yes to something that may have moved, or it may have run.
-    var needsALook: Bool { saw != nil || tried && ["ask", "scan"].contains(path) }
+    var needsALook: Bool { saw != nil || tried && ["ask", "scan", "line"].contains(path) }
 
     /// Held against what the Mac has right now.
     func look(at state: MacState) -> Look {
@@ -177,6 +178,7 @@ extension Tap {
         case "ask":
             let talk = state.talks[Company.key(company ?? "")] ?? []
             return talk.contains { $0.isHis && $0.text == text("text") && ($0.at ?? 0) / 1000 >= since.timeIntervalSince1970 } ? .landed : .go
+        case "line": return state.line?.has(text("what"), about) == true ? .landed : .go
         case "scan":
             return (state.scan.started ?? .distantPast) >= since ? .landed : .go
         default: return .go

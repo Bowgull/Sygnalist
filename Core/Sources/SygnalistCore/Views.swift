@@ -19,13 +19,14 @@ public struct Today: Equatable, Sendable {
     public var own: [Card] = []
     public var sending: [Card] = []
     public var making: [Making] = []
+    public var line: WorkLine?           // with this there is one card for all the Mac's work, and only what stopped keeps its row
     public var jobs: [Job] = []
     public var applied = 0
     public var confirmed = 0
 
     public init() {}
     public var waiting: Int { people.count + after.count + prep.count + followUps.count + toAdd.count + other.count + ready.count + check.count + own.count }
-    public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && reading.isEmpty && jobs.isEmpty }
+    public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && line == nil && reading.isEmpty && jobs.isEmpty }
 
     /// What he has opened himself. Empty is fine: the first of each kind is laid out.
     public struct Opened: Equatable, Sendable {
@@ -35,7 +36,7 @@ public struct Today: Equatable, Sendable {
     }
     /// One row or card of the list.
     public enum Item: Equatable, Identifiable, Sendable {
-        case reading(Making), after(Company), landed(Card), sending(Card), making(Making)
+        case reading(Making), after(Company), landed(Card), sending(Card), making(Making), line(WorkLine)
         case card(Card), folded(Card)       // laid out, or one line that lays it out
         case adders([Card])                 // companies with people to add, as one row of logos
         case job(Job), foldedJob(Job)
@@ -44,6 +45,7 @@ public struct Today: Equatable, Sendable {
             case .reading(let m), .making(let m): return "making " + m.id
             case .card(let c), .folded(let c), .sending(let c): return "card " + c.id
             case .adders: return "adders"
+            case .line: return "line"
             case .landed(let c): return "landed " + c.id
             case .after(let c): return "after " + c.key
             case .job(let j), .foldedJob(let j): return "job " + j.id
@@ -71,15 +73,17 @@ public struct Today: Equatable, Sendable {
         let person = Today.laidOut(people.filter { !isUnread($0) && !isGoing($0) }.map(\.id), opened: opened.person)
         let adder = Today.laidOut(toAdd.map(\.id), opened: opened.adder), job = Today.laidOut(jobs.map(\.id), opened: opened.job)
         let add: [Item] = toAdd.count < 2 ? toAdd.map(Item.card) : opened.adders ? toAdd.map { $0.id == adder || isGoing($0) ? .card($0) : .folded($0) } : [.adders(toAdd)]
+        let work = section("Working on it", landed.map(Item.landed) + (line.map { [.line($0)] } ?? []) + sending.map(Item.sending) + making.map(Item.making), sending.count + making.count + (line?.rows.count ?? 0))
         return [
             section("Needs you", reading.map(Item.reading) + people.map { isUnread($0) || isGoing($0) || $0.id == person ? .card($0) : .folded($0) } + after.map(Item.after)),
             section("Prep", prep.map(Item.card)),
             section("People", followUps.map(Item.card) + add, followUps.count + toAdd.count),
             section("Also", other.map(Item.card)),
+            line == nil ? section("", []) : work,       // where he can reach it. With nothing in line, what stopped stays at the end
             section("Ready to apply", ready.map(Item.card)),
             section("Resumes to check", check.map(Item.card)),
             section("Yours to send", own.map(Item.card)),
-            section("Working on it", landed.map(Item.landed) + sending.map(Item.sending) + making.map(Item.making), sending.count + making.count),
+            line == nil ? work : section("", []),
             section("New jobs", jobs.map { $0.id == job ? .job($0) : .foldedJob($0) }),
         ].filter { !$0.items.isEmpty }
     }
@@ -116,7 +120,7 @@ extension MacState {
             case .followup: t.followUps.append(card)
             case .people: t.toAdd.append(card)
             case .other: t.other.append(card)
-            case .resume where card.isSending: t.sending.append(card)
+            case .resume where card.isSending: if line == nil || card.apply?.sure == true { t.sending.append(card) }
             case .resume:
                 switch open?.id == card.id ? open!.group : card.group {
                 case .ready: t.ready.append(card)
@@ -126,7 +130,8 @@ extension MacState {
             }
         }
         t.reading = preparing.filter { $0.read == true && !$0.hasFailed }
-        t.making = preparing.filter { $0.read != true || $0.hasFailed }
+        t.making = preparing.filter { $0.hasFailed || $0.read != true && line == nil }
+        t.line = line
         t.jobs = fresh
         t.applied = pipeline.counts["applied"] ?? 0
         t.confirmed = pipeline.counts["confirmed"] ?? 0
@@ -171,10 +176,12 @@ extension MacState {
             if !preparing.contains(where: { $0.id == job.id }) {
                 preparing.append(Making(id: job.id, title: job.company, kind: "resume", status: "queued", logo: job.logo))
             }
+            join("resume", job.id, job.company, job.role, job.logo)
+        case "line": line?.apply(what, t.about); if line?.rows.isEmpty == true { line = nil }
         case "skip": fresh.removeAll { $0.id == t.about }
         case "act": needs.removeAll { $0.id == t.about }
         case "approve": if let i, needs[i].send?.isBusy != true { needs[i].send = .init(state: "queued") }
-        case "applyforme": if let i, !needs[i].isSending { needs[i].apply = .init(state: "queued") }
+        case "applyforme": if let i, !needs[i].isSending { needs[i].apply = .init(state: "queued"); join("apply", needs[i].id, needs[i].title, needs[i].role, needs[i].logo) }
         case "atcomputer": if let i { needs[i].computer = .init(state: "queued") }
         case "okresume": if let i { needs[i].ok = .init(pdf: true, answers: needs[i].ok?.answers) }
         case "okanswers":
@@ -195,13 +202,18 @@ extension MacState {
             if let i {
                 let c = needs.remove(at: i)
                 preparing.append(Making(id: c.id, title: c.title, kind: c.word, status: "queued", logo: c.logo, read: c.unread))
-            } else if let p = preparing.firstIndex(where: { $0.id == t.about }) { preparing[p].status = "queued"; preparing[p].error = nil }
+            } else if let p = preparing.firstIndex(where: { $0.id == t.about }) { let m = preparing[p]; preparing[p].status = "queued"; preparing[p].error = nil; if m.read != true { join(m.kind, m.id, m.title, nil, m.logo) } }
         case "ask":
             talks[Company.key(t.company ?? ""), default: []].append(TalkRow(who: "you", text: t.text("text") ?? "", at: t.at.timeIntervalSince1970 * 1000, on: t.about))
         case "settings": if let k = t.text("key") { settings[k] = t.text("value") }
         case "round", "note", "time": interviews(t, what)
         default: break
         }
+    }
+
+    /// A tap that gives the Mac work shows at the end of the line at once.
+    private mutating func join(_ kind: String, _ id: String, _ title: String, _ sub: String?, _ logo: String?) {
+        if line?.rows.contains(where: { $0.id.hasSuffix(id) }) == false { line!.rows.append(.init(id: "tap-" + id, kind: kind, title: title, sub: sub ?? "", logo: logo)) }
     }
 
     private mutating func interviews(_ t: Tap, _ what: String?) {

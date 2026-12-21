@@ -41,6 +41,7 @@ struct TodayList: View {
         case .landed(let c): Button { store.path.append(c.companyKey) } label: { WorkRow(logo: c.logo, title: c.title, line: c.role ?? "", tag: .sent) }.buttonStyle(RowStyle())
         case .sending(let c): SendingRow(card: c)
         case .making(let m): MakingRow(making: m)
+        case .line(let l): LineCard(line: l)
         case .job(let j): Notice(job: j).transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
         }
     }

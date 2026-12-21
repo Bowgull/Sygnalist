@@ -21,11 +21,13 @@ public struct MacState: Decodable, Equatable, Sendable {
     public var folk: [Folk]
     public var letters: [Letter]
     public var agencies: [Agency]
+    /// Nil from a Mac that doesn't say.
+    public var line: WorkLine?
     /// The Mac remembers each tap's mark, so any tap can be sent twice and runs once.
     public var knowsMarks: Bool
 
     enum Key: String, CodingKey {
-        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, marks
+        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks
     }
     private struct LinkedIn: Decodable { var note: String?; var wait: String? }
 
@@ -55,6 +57,7 @@ public struct MacState: Decodable, Equatable, Sendable {
         folk = c.list(.folk)
         letters = c.list(.mail)
         agencies = c.list(.agencies)
+        line = c.soft(WorkLine.self, .line).flatMap { $0.rows.isEmpty ? nil : $0 }
         knowsMarks = c.flag(.marks)
         // A finished resume comes without its job title. The same job in the pipeline has it.
         for i in needs.indices where needs[i].kind == .resume && needs[i].role == nil {
@@ -301,8 +304,6 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
 
     /// A new message he tapped: it stays where he tapped it, not with the Mac's own work.
     public var read: Bool?
-    /// A must-have rules him out. The next tap makes the resume anyway.
-    public var anyway: Bool?
     public var person: String { String(title.components(separatedBy: " · ")[0].split(separator: ",")[0]) }
 
     /// "Pat Example · Company" and "Pat Example, Company" are about the company.
@@ -332,8 +333,7 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
     }
     public var problem: String {
         guard let error = error.nonEmpty else { return "Couldn't do it. Tap to try again" }
-        let next = anyway == true ? ". Tap to make it anyway" : ". Tap to try again"
-        return error.replacingOccurrences(of: #"\.?\s*Tap to try again\.?$"#, with: "", options: .regularExpression) + next
+        return error.replacingOccurrences(of: #"\.?\s*Tap to try again\.?$"#, with: "", options: .regularExpression) + ". Tap to try again"
     }
 }
 

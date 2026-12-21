@@ -17,9 +17,10 @@ JSON, not trimmed (`state` alone is the widget's, 16 KB at most, and has no peop
 | `pipeline` *always* | `counts{}` and `stages{}` of rows. `toApply` holds bare ids, not rows |
 | `next` | the next interview: `company`, `role`, `at`, `joinUrl`, `who`, `about`, `stories[]`, `ask[]` |
 | `folk[]` | people he asked or knows: `id`, `name`, `title`, `co`, `home`, `state` (asked, yes, wrote, back), `logo`, days `asked` `yes` `wrote` `back` `answered`, words `text` `reply` `answer`. Companies that said no or were dropped are already left out. Anyone past `asked` at a company with no application makes it a company of its own, "Talking" on the pipeline |
+| `line` | what the Mac is on and what waits: `rows[]` of `id` `k` `t` `s` `logo` `typical` `t0`, `paused`, `stopping`. The one running is first and the only one with `t0` (when it began) |
 | `agencies[]` | who finds him jobs, last spoke first: `k` ("ag" and a key), `name`, `logo`, `signed`, `at`, `folk[]` of `name` `title` `at`, `jobs[]` of `k` `name` `role` `logo` `at`, `story[]` of `at` `t` `them` |
 | `mail[]` | emails from a company: `co`, `at`, `from`, `text` |
-| `preparing[]` | what the Mac is making: `id`, `title`, `kind`, `status` (queued, preparing, failed), `started`, `typical`, `error`, `logo`, `read` (a new message he tapped), `anyway` (failed because a must-have rules him out: `retry` makes it anyway) |
+| `preparing[]` | what the Mac is making: `id`, `title`, `kind`, `status` (queued, preparing, failed), `started`, `typical`, `error`, `logo`, `read` (a new message he tapped) |
 | `talks{}` | by company key: rows of `who` (you, claude), `text`, `at`, `on`, `failed`, `say` |
 | `scan` | `status`, `step`, `steps[]`, `of`, `found`, `started`, `finished`, `typical`, `stopping`, `error` |
 | `linkedin` | `note` when paused, `wait` when pacing |
@@ -79,6 +80,7 @@ At most 8192 bytes of JSON.
 | `person` | `{"id", "i", "what": "add" or "no"}` |
 | `invite` | `{"id", "what": "accept" or "pass"}` |
 | `act` | `{"id", "what": "later", "done" or "drop", "title"}` |
+| `line` | `{"what": "pause" or "start"}`, `{"what": "next" or "out" or "stop", "id"}`: 409 once that row ran or left. Stop is only for the one running, next and out only for the rest |
 | `round` | `{"co", "what": "next", "wait" or "off"}`, co is the key |
 | `note` | `{"co", "n", "text"}`, n counts from 1 |
 | `time` | `{"co", "at", "who"}` |

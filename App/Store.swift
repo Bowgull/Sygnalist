@@ -100,7 +100,7 @@ enum Tray: Identifiable, Equatable {
             await read()
             let s = shown
             let talking = s?.talks.values.contains { $0.last?.isHis == true } == true
-            let busy = s?.scan.isRunning == true || s?.preparing.contains { !$0.hasFailed } == true || s?.needs.contains { $0.isSending || $0.send?.isBusy == true } == true
+            let busy = s?.scan.isRunning == true || s?.line?.paused == false || s?.preparing.contains { !$0.hasFailed } == true || s?.needs.contains { $0.isSending || $0.send?.isBusy == true } == true
             try? await Task.sleep(nanoseconds: (talking ? 3 : busy ? 5 : 30) * 1_000_000_000)
         }
     }

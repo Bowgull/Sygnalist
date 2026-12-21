@@ -142,6 +142,14 @@ func outbox() async {
         _ = try! await box.add(Tap.person(people, 0, add: true)!)
         same(await box.flush(to: mac.mac).changed.count, 1, "the list moved: he is told"); same(mac.got.count, 0, "nobody asked")
     }
+    do { // The line: a lost answer never takes out or stops the wrong thing.
+        let l = state(fixture("today"))!.line!, mac = PretendMac(fixture("today")), box = Outbox(file: scratch())
+        _ = try! await box.add(.line(.stop, l.rows[0])); mac.mood = .losesAnswer; _ = await box.flush(to: mac.mac); same(mac.got.count, 1, "it went once"); mac.mood = .fine
+        mac.data = edited("today") { o in var x = o["line"] as! [String: Any]; var r = Array((x["rows"] as! [[String: Any]]).dropFirst()); r[0]["t0"] = 1_907_436_000_000.0; x["rows"] = r; o["line"] = x }
+        same(await box.flush(to: mac.mac).done.count, 1, "it had stopped"); same(mac.got.count, 1, "the next one is left alone")
+        mac.mood = .offline; _ = try! await box.add(.line(.pause)); _ = try! await box.add(.line(.start)); same(await box.waiting.map { $0.body["what"] }, [.text("start")], "only the last of pause and start waits")
+        same(Tap.line(.next, l.rows[2]).body, ["what": .text("next"), "id": .text("send-add0001")], "what the Mac reads"); same(Tap.line(.pause).body, ["what": .text("pause")], "and for pause")
+    }
     do { // Their questions: one yes, and only to the list he saw.
         let m = state(fixture("today"))!, card = m.needs.first { $0.title == "Maplewhim" }!
         var sheet = Questions(card); sheet.pick(4, "LinkedIn"); sheet.type(6, "Mine"); let tap = Tap.okAnswers(sheet)!
