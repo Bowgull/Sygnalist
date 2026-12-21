@@ -74,13 +74,16 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
     public var unread: Bool?             // a message nobody has read for him yet
     public var note: String?             // why the Mac could not
     public var at: Double?               // when an unread message came, in ms
+    public var slots: [Date] = []        // times they offered, soonest first
+    public var book: URL?                // their booking page, when they sent one
+    public var slot: Date?               // the one he picked
     public var role: String?             // not sent by the Mac: filled in from the same job in the pipeline
 
     public var kind: Kind { Kind(word) }
 
     enum CodingKeys: String, CodingKey {
         case id, title, line, word = "kind", url, logo, co, draft, wrote, to, from, via, send, people, pdf, answers, gaps
-        case ok, sha, account, noLink, computer, apply, who, coName, home, pick, role, unread, note, at
+        case ok, sha, account, noLink, computer, apply, who, coName, home, pick, role, unread, note, at, slots, book, slot
     }
 
     public init(from decoder: Decoder) throws {
@@ -108,6 +111,9 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
         sha = c.soft(Seen.self, .sha)
         account = c.soft(Bool.self, .account)
         noLink = c.soft(Bool.self, .noLink)
+        slots = Array(Set((c.soft([Soft<Double>].self, .slots) ?? []).compactMap(\.value).filter { $0 > 0 && $0.isFinite })).sorted().prefix(12).map { Date(timeIntervalSince1970: $0 / 1000) }
+        book = c.link(.book)
+        slot = c.date(.slot).flatMap { d in slots.contains(d) ? d : nil }
         computer = c.soft(Progress.self, .computer)
         apply = c.soft(Progress.self, .apply)
         who = c.soft(String.self, .who).nonEmpty
@@ -297,5 +303,25 @@ extension Card {
         if left == 0, account == true { return ("Finish at your computer", false) }
         if left == 0, noLink == true { return ("Apply on their site", false) }
         return (role ?? "", false)
+    }
+}
+
+extension Card {
+    /// Times to pick from: the ones still ahead, by day.
+    public func days(now: Date, _ cal: Calendar = .current) -> [(day: String, times: [Date])] {
+        var out: [(day: String, times: [Date])] = []
+        for t in slots where t > now {
+            let d = Words.longDay(t, cal)
+            if out.last?.day == d { out[out.count - 1].times.append(t) } else { out.append((d, [t])) }
+        }
+        return out
+    }
+    /// A card that offers times and still waits on him.
+    public var isPicking: Bool { kind == .reply && !slots.isEmpty && send?.isBusy != true && send?.state != "sent" }
+    /// The yes he reads before it goes.
+    public func yes(to at: Date, _ cal: Calendar = .current) -> String {
+        let hi = (who ?? to).map { "Hey " + Words.first($0) + ", " } ?? ""
+        let t = Words.weekday(at, cal) + " at " + Words.clock(at, cal) + " works for me. Talk then!"
+        return hi.isEmpty ? t : hi + t
     }
 }

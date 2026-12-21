@@ -69,6 +69,10 @@ public enum Words {
     public static func clock(_ at: Date, _ cal: Calendar = .current) -> String {
         said(cal.component(.minute, from: at) == 0 ? "h a" : "h:mm a", at, cal)
     }
+    /// "Tuesday, Dec 23", a heading over that day's times.
+    public static func longDay(_ at: Date, _ cal: Calendar = .current) -> String { said("EEEE, MMM d", at, cal) }
+    /// "Tuesday"
+    public static func weekday(_ at: Date, _ cal: Calendar = .current) -> String { said("EEEE", at, cal) }
     /// "Dec 4"
     public static func day(_ at: Date, _ cal: Calendar = .current) -> String { said("MMM d", at, cal) }
 

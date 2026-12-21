@@ -2,13 +2,15 @@ import Foundation
 
 /// One thing he tapped. Its mark is made once and never changes, so the Mac can tell a retry from a second tap.
 public struct Tap: Codable, Equatable, Identifiable, Sendable {
-    public enum Value: Codable, Equatable, Sendable {
-        case text(String), number(Int), flag(Bool), list([String])
+    public indirect enum Value: Codable, Equatable, Sendable {
+        case text(String), number(Int), flag(Bool), list([String]), numbers([Int]), object([String: Value])
         public init(from decoder: Decoder) throws {
             let c = try decoder.singleValueContainer()
             if let v = try? c.decode(Bool.self) { self = .flag(v) }
             else if let v = try? c.decode(Int.self) { self = .number(v) }
             else if let v = try? c.decode([String].self) { self = .list(v) }
+            else if let v = try? c.decode([Int].self) { self = .numbers(v) }
+            else if let v = try? c.decode([String: Value].self) { self = .object(v) }
             else { self = .text(try c.decode(String.self)) }
         }
         public func encode(to encoder: Encoder) throws {
@@ -18,6 +20,8 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
             case .number(let v): try c.encode(v)
             case .flag(let v): try c.encode(v)
             case .list(let v): try c.encode(v)
+            case .numbers(let v): try c.encode(v)
+            case .object(let v): try c.encode(v)
             }
         }
     }
@@ -38,7 +42,7 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
 
     public static let undoTime: TimeInterval = 10
     /// The Mac refuses a bigger one.
-    public static let most = 8192
+    public static let most = 65536
 
     init(_ path: String, _ body: [String: Value] = [:], title: String = "", saw: String? = nil, undo: Bool = false,
          at: Date = Date(), mark: String = UUID().uuidString.lowercased()) {
@@ -51,17 +55,31 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
 
     func text(_ key: String) -> String? { if case .text(let v)? = body[key] { return v } else { return nil } }
     func list(_ key: String) -> [String]? { if case .list(let v)? = body[key] { return v } else { return nil } }
+    func numbers(_ key: String) -> [Int]? { if case .numbers(let v)? = body[key] { return v } else { return nil } }
     func number(_ key: String) -> Int? { if case .number(let v)? = body[key] { return v } else { return nil } }
 
     /// The card or job it is about, so its row can show the tap at once.
     public var about: String? { text("id") }
     /// The company it is about, for taps on an interview.
     public var company: String? { text("co") }
+    /// The prep question a talk is about, as the Mac tags its answers: "say:1", or just the part.
+    public var prepQ: String? {
+        guard case .object(let p)? = body["prep"], case .text(let w)? = p["w"] else { return nil }
+        if case .number(let i)? = p["i"] { return w + ":" + String(i) }
+        return w
+    }
     /// Taps about the same thing go in the order he made them.
     var subject: String { path == "ask" ? "ask " + (company ?? "") : about ?? company ?? path }
     /// Typing again replaces what was typed before, while that still waits.
     var replaces: String? {
         if path == "line", ["pause", "start"].contains(text("what")) { return "line" }
+        if path == "slot" { return "slot|" + (about ?? "") }
+        if path == "prepmine" {
+            let field = body["order"] != nil ? "order" : body["lit"] != nil ? "lit" : "txt"
+            var i = ""
+            if case .object(let o)? = body[field], case .number(let n)? = o["i"] { i = String(n) }
+            return ["prepmine", company ?? "", text("w") ?? "", field, i].joined(separator: "|")
+        }
         guard ["note", "time", "change", "settings"].contains(path) else { return nil }
         return [path, about, company, text("key"), number("n").map(String.init)].map { $0 ?? "" }.joined(separator: "|")
     }
@@ -89,6 +107,33 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public static func ask(_ text: String, card: String?, company: String) -> Tap? {
         clean(text, 600).map { Tap("ask", ["id": .text(card ?? "job"), "co": .text(company), "text": .text($0)], title: "Question about " + company) }
     }
+    /// Talk to Claude from the prep, about the question in front of him (or the whole sheet when there is none).
+    public static func ask(_ text: String, company: String, prep part: PrepSheet.Part, _ i: Int?) -> Tap? {
+        var p: [String: Value] = ["w": .text(part.rawValue)]
+        if let i { p["i"] = .number(i) }
+        return clean(text, 600).map { Tap("ask", ["id": .text("job"), "co": .text(company), "text": .text($0), "prep": .object(p)], title: "Question about " + company) }
+    }
+    /// His own order of one part of the prep. Saved on the Mac.
+    public static func prepOrder(_ co: String, _ part: PrepSheet.Part, _ order: [Int]) -> Tap {
+        Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "order": .numbers(order)], title: "Your order")
+    }
+    /// 1 Shaky, 2 Close, 3 Got it. 0 clears it.
+    public static func prepLit(_ co: String, _ part: PrepSheet.Part, _ i: Int, _ n: Int) -> Tap {
+        Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "lit": .object(["i": .number(i), "n": .number(max(0, min(3, n)))])], title: "Your lanterns")
+    }
+    /// Claude's line, kept as his words. Empty clears it.
+    public static func prepWords(_ co: String, _ part: PrepSheet.Part, _ i: Int, _ text: String) -> Tap {
+        let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1500))
+        return Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "txt": .object(["i": .number(i), "text": .text(t)])], title: "Your words")
+    }
+    /// The time he picked and the reply the app built. Sends nothing: the yes is the approve after it.
+    public static func slot(_ card: Card, at when: Date, text: String) -> [Tap] {
+        guard card.slots.contains(when), card.book == nil, card.send?.isBusy != true, let t = clean(text, 600) else { return [] }
+        let ms = Int(when.timeIntervalSince1970 * 1000)
+        return [Tap("slot", ["id": .text(card.id), "at": .number(ms), "text": .text(t)], title: "Time for " + (card.who ?? card.title)),
+                Tap("approve", ["id": .text(card.id)], title: "Message to " + (card.who ?? card.title), saw: t, undo: true)]
+    }
+
     /// Add sends one connection request to that one person.
     public static func person(_ card: Card, _ i: Int, add: Bool) -> Tap? {
         guard let p = card.people?[safe: i], ["ready", "failed"].contains(p.state ?? "") else { return nil }

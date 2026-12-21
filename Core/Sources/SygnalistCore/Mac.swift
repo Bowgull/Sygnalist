@@ -77,6 +77,14 @@ public struct Mac: Sendable {
 
     public func state() async throws -> MacState { try MacState.read(await answer()) }
 
+    /// One interview's prep and his marks on it. Nil sheet until the Mac has made one.
+    public func prep(_ co: String) async throws -> PrepAnswer {
+        guard co.range(of: #"^[a-z0-9]{1,60}\z"#, options: .regularExpression) != nil else { throw URLError(.unsupportedURL) }
+        let (data, code) = try await wire.send(URLRequest(url: url("prep", query: "co=" + co)))
+        guard code == 200 else { throw URLError(.badServerResponse) }
+        return try PrepAnswer.read(data)
+    }
+
     /// A picture the Mac named: a logo, or a resume's first page. Nothing else is ever fetched.
     public func picture(_ named: String?) async throws -> Data {
         guard let path = Mac.picturePath(named) else { throw URLError(.unsupportedURL) }

@@ -1,0 +1,123 @@
+import Foundation
+@testable import SygnalistCore
+
+/// The interview prep the Mac makes, his marks on it, talking to Claude about it, and picking a time.
+func prep() async {
+    let a = try! PrepAnswer.read(fixture("prep")), s = a.sheet!
+    same(s.who, "Marcus", "who it is with")
+    same(s.items(.ask).count, 12, "every question he asks, flattened")
+    same(s.items(.say).count, 3, "every one he may be asked")
+    same(s.items(.usual).count, 8, "the usual ones")
+    same(s.items(.ask)[0].angle, "", "the best ones carry no angle")
+    same(s.items(.ask)[3].angle, "Marcus and his team", "the rest say their angle")
+    check(s.items(.ask)[0].then.hasPrefix("“Who"), "what to ask next")
+    same(s.items(.say)[1].long.count, 3, "the long version, behind a tap")
+    same(s.answer(.say, 0)?.story, "twice", "an answer names its story")
+    same(s.answer(.usual, 2)?.story, nil, "an empty story is none")
+    same(s.stories.map(\.id), ["twice", "calls", "keep", "tour", "look"], "the deck goes in the order the answers use them")
+    same(s.story("keep")?.beats.count, 3, "three beats")
+    same(s.story("keep")?.hue, 0x1E5E8A, "its colour")
+    same(s.uses("keep").map { "\($0.part.rawValue):\($0.i)" }, ["say:2", "usual:0"], "what a story is for")
+    same(s.intro?.first.count, 4, "four things for this one")
+    same(a.mine.lit(.ask, 0), 3, "his lanterns come from the Mac")
+    same(a.mine.order(.ask, count: 12), Array(0..<12), "an empty order is the sheet's own")
+    same(a.mine.shakyFirst(.ask, count: 12).prefix(3), [1, 2, 3], "shaky first: none lit first, his order among them")
+    same(a.mine.shakyFirst(.ask, count: 12).suffix(2), [4, 0], "then the lit ones, fewest first")
+
+    // Broken and partial sheets.
+    let thin = try! PrepAnswer.read(Data(#"{"prep": {"n": 1, "ask": [["x", 0, [["", "a", "b"], ["Q?"]]], "nope"], "story": {"a": "bad"}}, "mine": "?", "making": true}"#.utf8))
+    same(thin.sheet?.items(.ask).map(\.q), ["Q?"], "a question with no words is dropped, a short one is kept")
+    same(thin.sheet?.items(.ask).first?.tells, "", "missing parts are empty, never made up")
+    same(thin.sheet?.stories.count, 0, "a broken story is left out")
+    check(thin.making, "the Mac is making one")
+    let none = try! PrepAnswer.read(Data(#"{"ok": true, "prep": null, "mine": {}, "making": false}"#.utf8))
+    check(none.sheet == nil && !none.making, "no sheet yet")
+    check((try! PrepAnswer.read(Data(#"{"prep": {"n": 1}}"#.utf8))).sheet == nil, "an empty sheet is no sheet")
+    var m = PrepMine(); m.parts[.say] = .init(); m.parts[.say]!.order = [2, 0, 0]
+    same(m.order(.say, count: 3), [0, 1, 2], "an order that lost a question falls back to the sheet's")
+    m.parts[.say]!.order = [2, 0]
+    same(m.order(.say, count: 3), [0, 1, 2], "and one that is short too")
+    let old = try! PrepAnswer.read(Data(#"{"prep": {"n": 3, "say": [["g", 0, [["Q?", []]]]]}, "mine": {"n": 2, "say": {"lit": {"0": 2}}}}"#.utf8))
+    same(old.mine.lit(.say, 0), 0, "a new interview starts fresh")
+    let odd = try! PrepAnswer.read(Data(#"{"prep": {"say": [["g", 0, [["Q?", []]]]]}, "mine": {"say": {"lit": {"0": 9, "x": 1}, "txt": {"0": ""}}}}"#.utf8))
+    check(odd.mine.lit(.say, 0) == 0 && odd.mine.own(.say, 0) == nil, "nonsense marks are no marks")
+
+    // Taps on it show at once.
+    let order = Tap.prepOrder("tidewhistle", .ask, [2, 1, 0]), lit = Tap.prepLit("tidewhistle", .say, 1, 3), own = Tap.prepWords("tidewhistle", .say, 0, " Mine. ")
+    let shown = a.applying([order, lit, own, Tap.prepLit("other", .say, 2, 1)], co: "tidewhistle").mine
+    same(shown.order(.ask, count: 3), [2, 1, 0], "the new order shows at once")
+    same(shown.lit(.say, 1), 3, "the lantern lights at once")
+    same(shown.own(.say, 0), "Mine.", "his words show at once")
+    same(shown.lit(.say, 2), 0, "another company's tap stays there")
+    same(a.applying([Tap.prepLit("tidewhistle", .ask, 0, 0)], co: "tidewhistle").mine.lit(.ask, 0), 0, "0 puts it out")
+    same(a.applying([Tap.prepWords("tidewhistle", .say, 0, "x"), Tap.prepWords("tidewhistle", .say, 0, "")], co: "tidewhistle").mine.own(.say, 0), nil, "empty words clear them")
+    same(Tap.prepLit("c", .ask, 1, 9).body["lit"], .object(["i": .number(1), "n": .number(3)]), "never more than 3 lanterns")
+    check(Tap.prepLit("c", .ask, 1, 2).replaces == Tap.prepLit("c", .ask, 1, 3).replaces, "a second tap on the same lantern replaces the first")
+    check(Tap.prepLit("c", .ask, 1, 2).replaces != Tap.prepLit("c", .ask, 2, 2).replaces, "but not another question's")
+    check(Tap.prepOrder("c", .ask, [1]).replaces != Tap.prepOrder("c", .say, [1]).replaces, "orders of two parts are kept apart")
+    check(Tap.prepOrder("c", .ask, [1]).replaces != Tap.prepLit("c", .ask, 1, 1).replaces, "an order and a lantern are kept apart")
+
+    // Talk to Claude about one question.
+    let ask = Tap.ask("Shorter", company: "Tidewhistle", prep: .say, 1)!
+    same(ask.prepQ, "say:1", "the question it is about")
+    same(Tap.ask("What am I missing?", company: "Tidewhistle", prep: .know, nil)?.prepQ, "know", "or the whole sheet")
+    let body = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(ask.body)) as! [String: Any]
+    same((body["prep"] as? [String: Any])?["i"] as? Int, 1, "sent as the Mac reads it")
+    same(body["co"] as? String, "Tidewhistle", "with the company")
+    let today = state(fixture("today"))!
+    same(today.applying([ask]).talks["tidewhistle"]?.last?.q, "say:1", "his line shows at once, under that question")
+    let rows = try! JSONDecoder().decode([TalkRow].self, from: Data(#"[{"who": "claude", "text": "So, why us?", "q": "say:1", "as": "Marcus"}, {"who": "claude", "text": "Short one.", "use": true}]"#.utf8))
+    check(rows[0].as == "Marcus" && rows[1].use == true, "Claude playing him, and a line he can keep")
+
+    // Picking a time.
+    let t0 = Date(timeIntervalSince1970: 1_907_600_400), later = t0.addingTimeInterval(1800), next = t0.addingTimeInterval(86400)
+    let ms = { (d: Date) in d.timeIntervalSince1970 * 1000 }
+    let card = { (extra: [String: Any]) -> Card in
+        var o: [String: Any] = ["id": "r1", "title": "Hana Lund · Fernhollow", "kind": "reply", "who": "Hana Lund", "wrote": "Any of these?", "draft": "Hi"]
+        o.merge(extra) { $1 }
+        return try! JSONDecoder().decode(Card.self, from: JSONSerialization.data(withJSONObject: o))
+    }
+    let c = card(["slots": [ms(next), ms(later), ms(t0), ms(t0), "x", -5]])
+    same(c.slots, [t0, later, next], "times, soonest first, once each, nonsense dropped")
+    check(c.isPicking, "a card with times waits for a pick")
+    same(c.days(now: t0.addingTimeInterval(60)).map(\.times.count), [1, 1], "a time gone by can't be picked, the rest go by day")
+    same(c.yes(to: t0), "Hey Hana, " + Words.weekday(t0) + " at " + Words.clock(t0) + " works for me. Talk then!", "the yes he reads")
+    let taps = Tap.slot(c, at: later, text: c.yes(to: later))
+    same(taps.map(\.path), ["slot", "approve"], "the pick, then his yes")
+    same(taps[1].saw, c.yes(to: later), "the yes holds the exact words")
+    check(taps[0].due <= Date() && taps[1].due > Date(), "the pick goes now, the send waits for undo")
+    same(Tap.slot(c, at: later.addingTimeInterval(60), text: "x").count, 0, "only a time they offered")
+    same(Tap.slot(card(["slots": [ms(t0)], "book": "https://cal.example/hana"]), at: t0, text: "x").count, 0, "a booking page is picked there, not here")
+    same(card(["slots": [ms(t0)], "slot": ms(next)]).slot, nil, "a pick that isn't one of the times is none")
+    check(!card(["slots": [ms(t0)], "send": ["state": "sending"]]).isPicking, "not while it sends")
+    check(!card([:]).isPicking, "no times, no picking")
+    check(Tap.slot(c, at: t0, text: "a")[0].replaces == Tap.slot(c, at: later, text: "b")[0].replaces, "a new pick replaces the last")
+
+    do { // On the way: the pick lands, then the yes is checked against what the Mac now has.
+        var o = try! JSONSerialization.jsonObject(with: fixture("messages")) as! [String: Any]
+        var needs = o["needs"] as! [[String: Any]]
+        let i = needs.firstIndex { $0["kind"] as? String == "reply" }!
+        needs[i]["slots"] = [ms(t0), ms(later)]
+        o["needs"] = needs
+        let mac = PretendMac(try! JSONSerialization.data(withJSONObject: o)), box = Outbox(file: scratch())
+        let pc = try! MacState.read(mac.data).needs.first { $0.id == needs[i]["id"] as? String }!, text = pc.yes(to: later)
+        for t in Tap.slot(pc, at: later, text: text) { _ = try! await box.add(t) }
+        _ = await box.flush(to: mac.mac)
+        same(mac.got.map(\.path), ["slot"], "the pick goes at once, the yes waits ten seconds")
+        same(mac.got.first?.body["at"] as? Int, Int(ms(later)), "with the time")
+        needs[i]["draft"] = text; o["needs"] = needs; mac.data = try! JSONSerialization.data(withJSONObject: o)
+        _ = await box.flush(to: mac.mac, now: { Date() + 11 })
+        same(mac.got.map(\.path), ["slot", "approve"], "then the yes, once the Mac has the same words")
+        let mac2 = PretendMac(fixture("messages")), box2 = Outbox(file: scratch())
+        for t in Tap.slot(pc, at: later, text: text) { _ = try! await box2.add(t) }
+        let got = await box2.flush(to: mac2.mac, now: { Date() + 11 })
+        same(mac2.got.map(\.path), ["slot"], "if the Mac's draft isn't his words, nothing is sent")
+        same(got.changed.map(\.path), ["approve"], "and he hears it changed")
+    }
+
+    // The Mac's address for it.
+    let pm = PretendMac(fixture("prep"))
+    same(try? await pm.mac.prep("tidewhistle").sheet?.who, "Marcus", "fetched from the Mac")
+    let bad = try? await pm.mac.prep("../x")
+    check(bad == nil, "only a plain company key")
+}

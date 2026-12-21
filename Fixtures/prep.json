@@ -1,0 +1,449 @@
+{
+ "ok": true,
+ "prep": {
+  "n": 2,
+  "who": "Marcus",
+  "title": "Interview 2, with Marcus",
+  "how": "Video, 45 minutes",
+  "keep": [
+   "Marcus picks the hire. He runs the whole support team.",
+   "Priya said they care most about how fast a new school gets going. Lead with that.",
+   "Say it early: 60 clients, none lost."
+  ],
+  "ask": [
+   [
+    "Ask these three",
+    1,
+    [
+     [
+      "When a swim school leaves you, what had already gone wrong months before?",
+      "You think about keeping people before they are upset. Most people ask what the churn rate is.",
+      "“Who was the first to notice, and could they do anything about it?”"
+     ],
+     [
+      "If you handed me your ten hardest schools on day one, what would you be nervous about?",
+      "You are already picturing yourself with his customers. His answer is the real job description.",
+      "“That is the first thing I would want to earn your trust on. What would show you I had it?”"
+     ],
+     [
+      "What have you had to do yourself this year because nobody else had the time?",
+      "You want to take weight off him, not just fill a seat.",
+      "“Would that come to me first?”"
+     ]
+    ]
+   ],
+   [
+    "Marcus and his team",
+    0,
+    [
+     [
+      "You built this team from one person to six. What did you lose along the way that you miss?",
+      "You looked him up, and you care how the team feels, not only how big it is.",
+      "“Is there a way to get some of that back?”"
+     ],
+     [
+      "Who on the team do the schools ask for by name, and why them?",
+      "You want to learn from the best person there.",
+      "“Could I sit in on their calls in my first week?”"
+     ],
+     [
+      "What is something the team disagrees with you about?",
+      "You can handle an honest room. Ask it lightly.",
+      "“What would change your mind?”"
+     ]
+    ]
+   ],
+   [
+    "The swim schools",
+    0,
+    [
+     [
+      "September sign-ups must be brutal. What does the worst day look like for a school, and what do they need from us then?",
+      "You already know their busy season, and you said “us”.",
+      "“How early do you start getting them ready for it?”"
+     ],
+     [
+      "The owner buys it, but the front desk lives in it. What happens when those two want different things?",
+      "You know who really decides if a school stays.",
+      "“Who usually wins?”"
+     ],
+     [
+      "What do schools still keep on paper, even after they have moved to you?",
+      "This is where the next sale and the next complaint both come from.",
+      "“Have you asked them why?”"
+     ]
+    ]
+   ],
+   [
+    "The job",
+    0,
+    [
+     [
+      "A year from now, what would make you glad you picked me and not the other person?",
+      "You are asking him to picture you in the job.",
+      "“What would I need to have done by spring to be on track?”"
+     ],
+     [
+      "What did the last person in this seat find hard?",
+      "You want the truth before the offer.",
+      "“What would you set up differently this time?”"
+     ]
+    ]
+   ],
+   [
+    "Last one, if it went well",
+    0,
+    [
+     [
+      "Is there anything about me you are still unsure of? I would rather talk about it now.",
+      "You are not scared of the answer, and you get to fix it in the room.",
+      "Listen first. Then one short example, and stop."
+     ]
+    ]
+   ]
+  ],
+  "say": [
+   [
+    "Almost surely",
+    0,
+    [
+     [
+      "How do you get a new school up and running?",
+      [
+       "I start by asking how they do it today and who will really be using it. It is usually not the person who signed.",
+       "Then I put the whole thing on one page: what we need from them, what I am doing, and the day they go live.",
+       "I train them live, send a short recap they can keep, and check in every week until they stop needing me."
+      ]
+     ],
+     [
+      "Tell me about a client who was unhappy.",
+      [
+       "I had a client whose own customers were overseas, and they really struggled with the platform. The client was getting the complaints.",
+       "So I started taking those calls myself. I chased the fixes inside our team and built a workaround so people could get through.",
+       "They stayed with us the whole two years."
+      ]
+     ]
+    ]
+   ],
+   [
+    "Harder ones",
+    0,
+    [
+     [
+      "You have never worked with swim schools.",
+      [
+       "No, I have not. I had never worked with bakeries either, and I ended up with 60 of them.",
+       "I would want to spend my first week listening to calls and sitting at a front desk if someone will have me."
+      ]
+     ]
+    ]
+   ]
+  ],
+  "usual": [
+   [
+    "The usual ones",
+    0,
+    [
+     [
+      "Tell me about yourself.",
+      [
+       "I have been in client-facing roles for about eight years, the last five in account management and onboarding. Most recently I looked after around 60 client accounts at a payments company, from signing through go-live and after, and I did not lose one in two years.",
+       "Before that I worked the order desk at a parts supplier, catching problems before orders shipped. Now I am looking for something permanent."
+      ]
+     ],
+     [
+      "Why Tidewhistle?",
+      [
+       "It is the part of the work I like most: getting a client live and then making sure they keep using it.",
+       "Swim schools sound a lot like the bakeries I had. Busy, not technical, and asking the same questions over and over."
+      ]
+     ],
+     [
+      "What do you know about us?",
+      [
+       "Booking software for swim schools, about 40 people.",
+       "A school runs sign-ups, lesson times, payments and the notes instructors leave for parents in one place."
+      ]
+     ],
+     [
+      "Why are you looking right now?",
+      [
+       "My last role was a contract running a crew on a summer festival tour, and it finished on schedule.",
+       "Now I want something permanent, somewhere I can plant my feet and grow."
+      ]
+     ],
+     [
+      "What are your strengths?",
+      [
+       "Two things. I dig into the details instead of taking things at face value, so I usually catch the problem before the client does.",
+       "And I am direct with clients, including when the answer is that we got it wrong."
+      ]
+     ],
+     [
+      "What's your biggest weakness?",
+      [
+       "I can sit with anything client-facing until it is right.",
+       "It helps when the stakes are high, so I save it for what the client actually sees."
+      ]
+     ],
+     [
+      "What are you looking for in pay?",
+      [
+       "$70K base. Is there a bonus on top of that?",
+       "If they make you say it first: say the number once. Then stop talking."
+      ]
+     ],
+     [
+      "When can you start?",
+      [
+       "Right away.",
+       "I am in a couple of other processes, nothing final. Don't name them."
+      ]
+     ]
+    ]
+   ]
+  ],
+  "know": [
+   [
+    "Marcus",
+    0,
+    [
+     [
+      "Head of Client Success. Six years there.",
+      [
+       "He was the first support hire and built the team to six.",
+       "He posts about answering the phone yourself. He will like a story where you picked up and fixed it."
+      ]
+     ]
+    ]
+   ],
+   [
+    "Tidewhistle",
+    0,
+    [
+     [
+      "Booking software for swim schools",
+      [
+       "About 40 people.",
+       "A school uses it for sign-ups, lesson times, payments and the notes instructors leave for parents."
+      ]
+     ],
+     [
+      "What the job is",
+      [
+       "You take a school from signing to its first full week of lessons, then keep it happy.",
+       "Mostly small schools, plus a few chains."
+      ]
+     ]
+    ]
+   ],
+   [
+    "Words you will hear",
+    0,
+    [
+     [
+      "Term",
+      [
+       "A block of lessons, usually 8 to 10 weeks."
+      ]
+     ],
+     [
+      "Make-up",
+      [
+       "A lesson moved because a child missed one. Schools find these a headache."
+      ]
+     ]
+    ]
+   ]
+  ],
+  "ans": [
+   [
+    "I ask how they do it today, and who will really use it.",
+    "twice",
+    "Swim schools need it running before the next term starts."
+   ],
+   [
+    "I had a client taking the heat for something that was not its fault.",
+    "calls",
+    "I would sooner pick up the phone than send another email."
+   ],
+   [
+    "No, I have not. I had never worked with bakeries either.",
+    "keep",
+    "First week: sit at a front desk and listen."
+   ]
+  ],
+  "usualAns": [
+   [
+    "About eight years with customers, the last five in account management and onboarding.",
+    "keep",
+    "Now I want something permanent, and this lines up."
+   ],
+   [
+    "It's the part I like most: getting someone live, then making sure they keep using it.",
+    "twice",
+    "Swim schools sound a lot like my bakeries: busy, and not technical."
+   ],
+   [
+    "Booking software for swim schools. About 40 people.",
+    "",
+    "Sign-ups, lesson times, payments and notes for parents, in one place."
+   ],
+   [
+    "The tour was a contract, and it finished on schedule.",
+    "tour",
+    "Now I want somewhere to plant my feet and grow."
+   ],
+   [
+    "Two things: I dig into the details, and I'm direct with clients.",
+    "look",
+    "Being direct kept more clients than anything clever."
+   ],
+   [
+    "I can sit with anything client-facing until it's right.",
+    "",
+    "So I save it for what the client actually sees."
+   ],
+   [
+    "$70K base. Is there a bonus on top of that?",
+    "",
+    "Then stop talking."
+   ],
+   [
+    "Right away.",
+    "",
+    "A couple of other processes, nothing final. Don't name them."
+   ]
+  ],
+  "story": {
+   "keep": [
+    "#1E5E8A",
+    "M3 9l9-5 9 5-9 5zM7 12v5c3 2.5 7 2.5 10 0v-5M21 9v6",
+    "60 clients, none lost",
+    "60",
+    [
+     "Handed to me once sales had signed them",
+     "Their one person, from contract to go-live and after",
+     "Two years, not one left"
+    ],
+    "You can take over schools and keep them"
+   ],
+   "twice": [
+    "#2F5D3A",
+    "M13 3L5 13h6l-1 8 9-11h-6z",
+    "Live twice as fast",
+    "2X",
+    [
+     "Every client was starting from scratch",
+     "I made checklists, walkthroughs and guides",
+     "Clients after that reused them, and went live in half the time"
+    ],
+    "You get a new school going fast, which is what Priya said matters"
+   ],
+   "calls": [
+    "#8A2F4A",
+    "M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4c0 2-2 3-4 3C9 20 4 13 3 6c0-2 1-3 3-3z",
+    "The people who got stuck",
+    "",
+    [
+     "Their customers fought with the tech, and the client took the heat",
+     "I took the calls myself, chased the fixes and built a workaround",
+     "The client stayed"
+    ],
+    "You pick up the phone when it is going badly. Marcus posts about this"
+   ],
+   "look": [
+    "#4A2C6E",
+    "M10 4a6 6 0 1 0 .1 0M15 15l6 6",
+    "I looked before I called",
+    "5",
+    [
+     "Took over an account and read the whole thing first",
+     "Two months had never been matched up, plus a fraud attempt: 5 cards, 5 countries",
+     "Raised it right away"
+    ],
+    "You find the real problem before you answer"
+   ],
+   "tour": [
+    "#7A2418",
+    "M3 17h2m4 0h6m4 0h2v-5l-3-4h-4v9M3 17V6h11v11M7 17a1.5 1.5 0 1 0 .1 0M17 17a1.5 1.5 0 1 0 .1 0",
+    "The 9 city tour",
+    "9",
+    [
+     "8 people, 11 events",
+     "Weather and venues kept changing on us",
+     "Every stop opened on time"
+    ],
+    "You stay calm when September hits"
+   ]
+  },
+  "intro": {
+   "sub": "Head of Client Success, six years",
+   "tags": [
+    "Picks the hire",
+    "First support hire",
+    "Built the team to six"
+   ],
+   "first": [
+    [
+     "He picks the hire",
+     "He built the team from one person to six and still answers phones."
+    ],
+    [
+     "Speed is the thing",
+     "Priya: they care most about how fast a new school gets going."
+    ],
+    [
+     "Get your number in early",
+     "60 clients, none lost."
+    ],
+    [
+     "Say the gap yourself",
+     "You have not worked with swim schools. One line, then move on."
+    ]
+   ],
+   "co": "Booking software for swim schools",
+   "people": "40",
+   "path": [
+    "School signs",
+    "You set it up",
+    "First full week",
+    "Kept happy"
+   ],
+   "words": [
+    [
+     "Term",
+     "A block of lessons, 8 to 10 weeks"
+    ],
+    [
+     "Make-up",
+     "A lesson moved because a child missed one. A headache for schools"
+    ]
+   ]
+  }
+ },
+ "mine": {
+  "n": 2,
+  "ask": {
+   "order": [],
+   "lit": {
+    "0": 3,
+    "4": 1
+   },
+   "txt": {}
+  },
+  "say": {
+   "order": [],
+   "lit": {
+    "1": 2
+   },
+   "txt": {}
+  },
+  "usual": {
+   "order": [],
+   "lit": {},
+   "txt": {}
+  }
+ },
+ "making": false
+}

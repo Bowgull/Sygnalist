@@ -190,6 +190,7 @@ extension MacState {
             needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: true)
             needs[i].sha = .init(pdf: needs[i].sha?.pdf, answers: nil)      // the next yes waits until the Mac has these
         case "change": if let i { needs[i].draft = t.text("text") }
+        case "slot": if let i, let ms = t.number("at") { needs[i].draft = t.text("text"); needs[i].slot = Date(timeIntervalSince1970: Double(ms) / 1000) }
         case "person":
             guard let i, let n = t.number("i"), let p = needs[i].people?[safe: n], ["ready", "failed"].contains(p.state ?? "") else { return }
             needs[i].people![n].state = what == "add" ? "queued" : "no"
@@ -204,7 +205,7 @@ extension MacState {
                 preparing.append(Making(id: c.id, title: c.title, kind: c.word, status: "queued", logo: c.logo, read: c.unread))
             } else if let p = preparing.firstIndex(where: { $0.id == t.about }) { let m = preparing[p]; preparing[p].status = "queued"; preparing[p].error = nil; if m.read != true { join(m.kind, m.id, m.title, nil, m.logo) } }
         case "ask":
-            talks[Company.key(t.company ?? ""), default: []].append(TalkRow(who: "you", text: t.text("text") ?? "", at: t.at.timeIntervalSince1970 * 1000, on: t.about))
+            talks[Company.key(t.company ?? ""), default: []].append(TalkRow(who: "you", text: t.text("text") ?? "", at: t.at.timeIntervalSince1970 * 1000, on: t.about, q: t.prepQ))
         case "settings": if let k = t.text("key") { settings[k] = t.text("value") }
         case "round", "note", "time": interviews(t, what)
         default: break

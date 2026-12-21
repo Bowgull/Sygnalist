@@ -344,6 +344,9 @@ public struct TalkRow: Codable, Equatable, Sendable {
     public var on: String?
     public var failed: Bool?
     public var say: Bool?
+    public var q: String?                // the prep question it is about: "say:1", or "know" for the whole sheet
+    public var `as`: String?             // Claude playing the person: their name
+    public var use: Bool?                // a line he can keep as his own words
     public var isHis: Bool { who == "you" }
 }
 

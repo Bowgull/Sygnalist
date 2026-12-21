@@ -207,7 +207,7 @@ func outbox() async {
         _ = try! await box.add(.note(c, 2, "Other"))
         _ = await box.flush(to: mac.mac)
         same(mac.got.map { $0.body["text"] as? String }, ["Went well", "Other"], "only the last words of each note go")
-        do { _ = try await box.add(.note(c, 1, String(repeating: "🌲", count: 2500))); check(false, "too long is refused out loud") } catch { check(true, "") }
+        do { _ = try await box.add(.prepOrder("copperwren", .say, Array(0..<20000))); check(false, "too long is refused out loud") } catch { check(true, "") }
         same(await box.waiting.count, 0, "and not kept as if it were fine")
     }
     do { // What he is told when the phone can't write, and when its file is damaged.
