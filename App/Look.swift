@@ -18,6 +18,8 @@ enum Look {
     static let rust = Color(hex: 0x8A4A0C), plum = Color(hex: 0x4A2C6E), no = Color(hex: 0x2A2E5E), off = Color(hex: 0x4A4456)
     static let paper = Color(hex: 0xFFFBF0), card = Color(hex: 0xFBF6EA), ember = Color(hex: 0xFF9A6B), brass = Color(hex: 0xB8924C)
     static let yes = Color(hex: 0x1F6B37), lamp = Color(hex: 0xFFD98A)
+    static let claude = Color(hex: 0xD9CFFF), claudeInk = Color(hex: 0x221A4A), claudeSays = Color(hex: 0xE9E3FF)
+    static let wood = Color(hex: 0x6B4420), ribbon = Color(hex: 0xFFC233), ribbonInk = Color(hex: 0x4A2608)
     static let line = Color(hex: 0xC9C3E6).opacity(0.16)
 
     /// Arrives soft, leaves quick.
@@ -45,8 +47,9 @@ extension Font {
 
 /// Wood keys that go down when pressed. Only keys look like this.
 struct KeyStyle: ButtonStyle {
-    enum Kind { case gold, leaf, no, plum, paper, plate }
+    enum Kind { case gold, leaf, no, plum, paper, plate, claude, rust }
     var kind = Kind.plate
+    var lit = false         // the one he picked: a gold ring
     var wide = false
     var square = false
     @Environment(\.isEnabled) private var enabled
@@ -54,6 +57,7 @@ struct KeyStyle: ButtonStyle {
 
     private var fill: Color {
         if !enabled { return Look.peek }
+        if lit { return Color(hex: 0x4A2C16) }
         switch kind {
         case .gold: return Look.gold
         case .leaf: return Look.leaf
@@ -61,6 +65,8 @@ struct KeyStyle: ButtonStyle {
         case .plum: return Look.plum
         case .paper: return Look.paper
         case .plate: return Look.plate
+        case .claude: return Look.claude
+        case .rust: return Color(hex: 0x8A2F1C)
         }
     }
     private var ink: Color {
@@ -70,6 +76,8 @@ struct KeyStyle: ButtonStyle {
         case .leaf: return Look.leafInk
         case .paper: return Look.ink
         case .plum: return Color(hex: 0xF3EAFF)
+        case .claude: return Look.claudeInk
+        case .rust: return Color(hex: 0xFFE7D6)
         case .no, .plate: return Look.cream
         }
     }
@@ -84,7 +92,7 @@ struct KeyStyle: ButtonStyle {
             .padding(.vertical, 8)
             .frame(minWidth: 48, maxWidth: wide ? .infinity : nil, minHeight: 48)
             .offset(y: down ? 1 : -2)
-            .background(KeyFace(fill: fill, lip: down ? 3 : 6))
+            .background(KeyFace(fill: fill, lip: down ? 3 : 6, ring: lit && enabled))
             .contentShape(Rectangle())
             .opacity(enabled ? 1 : 0.75)
             .animation(still ? nil : .easeOut(duration: down ? 0.05 : 0.12), value: down)
@@ -94,9 +102,12 @@ struct KeyStyle: ButtonStyle {
 struct KeyFace: View {
     var fill: Color
     var lip: CGFloat = 6
+    var ring = false
     var body: some View {
         RoundedRectangle(cornerRadius: 10).fill(Look.out)
-            .overlay(RoundedRectangle(cornerRadius: 8).fill(fill).padding(EdgeInsets(top: 2, leading: 2, bottom: lip, trailing: 2)))
+            .overlay(RoundedRectangle(cornerRadius: 8).fill(fill).overlay { if ring { RoundedRectangle(cornerRadius: 8).strokeBorder(Color(hex: 0xFFC860), lineWidth: 2) } }
+                .padding(EdgeInsets(top: 2, leading: 2, bottom: lip, trailing: 2)))
+            .shadow(color: ring ? Color(hex: 0xFFB84A).opacity(0.5) : .clear, radius: 8)
     }
 }
 

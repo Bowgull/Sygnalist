@@ -152,8 +152,9 @@ struct WoodFrame: View {
 
 struct Lamp: View {
     var lit: Bool
+    var scale: CGFloat = 3
     var body: some View {
-        PixelArt(pixels: lit ? Art.lampLit : Art.lampDark, scale: 3)
+        PixelArt(pixels: lit ? Art.lampLit : Art.lampDark, scale: scale)
             .shadow(color: lit ? Color(hex: 0xFFB84A).opacity(0.75) : .clear, radius: 7)
             .accessibilityHidden(true)
     }

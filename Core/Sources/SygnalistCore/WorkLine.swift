@@ -88,7 +88,8 @@ public struct Twice: Equatable, Sendable {
     public static let slip: TimeInterval = 0.5, holds: TimeInterval = 5
     public private(set) var key: String?
     private var at = Date.distantPast
-    public init() {}
+    private var wait = Twice.holds
+    public init(holds: TimeInterval = Twice.holds) { wait = holds }
     /// True when this tap is the one that runs it.
     public mutating func tap(_ key: String, at now: Date) -> Bool {
         if isArmed(key, at: now) {
@@ -99,7 +100,7 @@ public struct Twice: Equatable, Sendable {
         self.key = key; at = now
         return false
     }
-    public func isArmed(_ key: String, at now: Date) -> Bool { self.key == key && now.timeIntervalSince(at) < Twice.holds }
+    public func isArmed(_ key: String, at now: Date) -> Bool { self.key == key && now.timeIntervalSince(at) < wait }
     /// Any other key does this.
     public mutating func off() { key = nil }
 }

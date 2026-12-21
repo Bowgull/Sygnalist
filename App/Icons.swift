@@ -63,6 +63,12 @@ struct SVG: Shape {
                 let r = n(); _ = n(); _ = n(); let large = n() != 0, sweep = n() != 0
                 let to = CGPoint(x: base.x + n(), y: base.y + n())
                 arc(&p, from: at, to: to, r: r, large: large, sweep: sweep); at = to
+            case "c":
+                let c1 = CGPoint(x: base.x + n(), y: base.y + n()), c2 = CGPoint(x: base.x + n(), y: base.y + n())
+                at = CGPoint(x: base.x + n(), y: base.y + n()); p.addCurve(to: at, control1: c1, control2: c2)
+            case "q":
+                let c1 = CGPoint(x: base.x + n(), y: base.y + n())
+                at = CGPoint(x: base.x + n(), y: base.y + n()); p.addQuadCurve(to: at, control: c1)
             case "z": p.closeSubpath(); at = start
             default: return p
             }

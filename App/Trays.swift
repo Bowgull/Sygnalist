@@ -6,16 +6,25 @@ struct TrayView: View {
     var tray: Tray
     @EnvironmentObject private var store: Store
     var body: some View {
+        if case .prep(let key, let start) = tray {
+            PrepTray(key: key, start: start)
+                .background(Look.parchment.ignoresSafeArea())
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
+                .trayLook()
+        } else { plain }
+    }
+    private var plain: some View {
         Group {
             switch tray {
             case .ask(let card, let key, let name): AskTray(card: card, key: key, name: name)
-            case .change(let id):
+            case .change(let id, let start):
                 if let c = store.shown?.needs.first(where: { $0.id == id }) {
-                    EditTray(title: c.who ?? c.title, start: c.draft ?? "", label: "Your message") { store.tap(.change(c, to: $0)) }
+                    EditTray(title: c.who ?? c.title, start: start ?? c.draft ?? "", label: "Your message") { store.tap(.change(c, to: $0)) }
                 } else { Gone() }
             case .questions(let id): if let c = store.shown?.needs.first(where: { $0.id == id }), c.answers?.isEmpty == false { QuestionsTray(card: c) } else { Gone() }
             case .paper(let named, let title): PaperTray(named: named, title: title)
             case .time(let key): if let c = store.shown?.company(key, at: store.now), c.number > 0 { TimeTray(company: c) } else { Gone() }
+            case .prep: EmptyView()
             }
         }
         .foregroundColor(Look.ink).padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)

@@ -9,6 +9,39 @@ final class FixtureWire: Wire, @unchecked Sendable {
     /// "offline": never answers. "lost": takes the first tap and loses the answer.
     private let mood: String
     private var lost = false
+    private var prep: [String: Any]?
+    /// Made-up spares for Pass, one each time.
+    private var spares: [String: [[Any]]] = [
+        "ask": [["When a school is about to renew, what do you look at first?", "You think about renewals before the date, not on it.", "“Who on the team sees that first?”"]],
+        "say": [["How do you handle pressure?", ["I keep a list, I pick the one thing that matters today, and I tell people early when something will slip."]]],
+        "usual": [["Why should we hire you?", ["I can take over clients and keep them, and I get new ones going fast."]]],
+    ]
+    private func prepped() -> [String: Any] {
+        if prep == nil, let url = Bundle.main.url(forResource: "prep", withExtension: "json"), let d = try? Data(contentsOf: url) { prep = try? JSONSerialization.jsonObject(with: d) as? [String: Any] }
+        return prep ?? [:]
+    }
+    /// His marks, and Pass, as the Mac keeps them.
+    private func mine(_ b: [String: Any]) -> Bool {
+        guard b["co"] as? String == "tidewhistle", let w = b["w"] as? String else { return false }
+        var p = prepped(), m = p["mine"] as? [String: Any] ?? [:], part = m[w] as? [String: Any] ?? [:]
+        if let o = b["order"] { part["order"] = o }
+        if let l = b["lead"] { part["lead"] = l }
+        if let l = b["lit"] as? [String: Any], let i = l["i"] as? Int { var x = part["lit"] as? [String: Any] ?? [:]; x[String(i)] = (l["n"] as? Int ?? 0) == 0 ? nil : l["n"]; part["lit"] = x }
+        if let l = b["txt"] as? [String: Any], let i = l["i"] as? Int { var x = part["txt"] as? [String: Any] ?? [:]; x[String(i)] = (l["text"] as? String ?? "").isEmpty ? nil : l["text"]; part["txt"] = x }
+        if let l = b["pass"] as? [String: Any], let i = l["i"] as? Int {
+            guard var sheet = p["prep"] as? [String: Any], var groups = sheet[w] as? [[Any]], var spare = spares[w], !spare.isEmpty else { return false }
+            var n = 0
+            for g in groups.indices {
+                var items = groups[g][2] as! [Any]
+                if i < n + items.count { items[i - n] = spare.removeFirst(); groups[g][2] = items; break }
+                n += items.count
+            }
+            spares[w] = spare; sheet[w] = groups; p["prep"] = sheet
+            for k in ["lit", "txt"] { var x = part[k] as? [String: Any] ?? [:]; x[String(i)] = nil; part[k] = x }
+        }
+        m[w] = part; p["mine"] = m; prep = p
+        return true
+    }
 
     init?(_ name: String) {
         guard let url = Bundle.main.url(forResource: name, withExtension: "json"), let data = try? Data(contentsOf: url),
@@ -26,6 +59,11 @@ final class FixtureWire: Wire, @unchecked Sendable {
                 return (try Data(contentsOf: url), 200)
             }
             if mood == "offline", lock.withLock({ lost }) { throw URLError(.notConnectedToInternet) }
+            if path == "prep" {
+                let co = URLComponents(url: r.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "co" }?.value ?? ""
+                let none: [String: Any] = ["ok": true, "prep": NSNull(), "mine": [String: Any](), "making": false]
+                return lock.withLock { ((try? JSONSerialization.data(withJSONObject: co == "tidewhistle" ? prepped() : none)) ?? Data(), 200) }
+            }
             return lock.withLock { lost = true; return ((try? JSONSerialization.data(withJSONObject: state)) ?? Data(), 200) }
         }
         if mood == "offline" { throw URLError(.notConnectedToInternet) }
@@ -76,7 +114,18 @@ final class FixtureWire: Wire, @unchecked Sendable {
         case "round", "note", "time": return rounds(path, b, what)
         case "ask":
             var talks = state["talks"] as? [String: Any] ?? [:]; let k = Company.key(b["co"] as? String ?? "")
-            talks[k] = (talks[k] as? [Any] ?? []) + [["who": "you", "text": b["text"] ?? "", "at": state["at"]!]]; state["talks"] = talks
+            var rows: [[String: Any]] = [["who": "you", "text": b["text"] ?? "", "at": state["at"]!]]
+            if let p = b["prep"] as? [String: Any], let w = p["w"] as? String {
+                // In the pretend Mac Claude answers at once, from made-up lines.
+                let q = (p["i"] as? Int).map { w + ":" + String($0) } ?? w, t = b["text"] as? String ?? ""
+                rows[0]["q"] = q
+                if t == "Shorter" { rows.append(["who": "claude", "q": q, "use": true, "at": state["at"]!, "text": "I ask how they do it today, put it all on one page, train them live, then check in every week until they stop needing me."]) }
+                else if t.hasPrefix("Play ") { rows.append(["who": "claude", "q": q, "as": String(t.dropFirst(5)), "at": state["at"]!, "text": "Good question. Honestly, it is usually the front desk that goes quiet first. Why do you ask?"]) }
+                else if mood != "slow" { rows.append(["who": "claude", "q": q, "at": state["at"]!, "text": "Give one school as proof, then ask him: “Is that close to how it goes here?”"]) }
+            }
+            talks[k] = (talks[k] as? [Any] ?? []) + rows; state["talks"] = talks
+        case "prepmine": return mine(b)
+        case "slot": guard let n, let t = b["text"] as? String else { return false }; needs[n]["draft"] = t; needs[n]["slot"] = b["at"]
         default: return false
         }
         return true

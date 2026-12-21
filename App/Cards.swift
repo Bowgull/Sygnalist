@@ -80,6 +80,74 @@ struct TalkCard: View {
     }
 }
 
+/// They offered times. He picks one, reads the yes, and only his Approve sends it. A booking page is picked on their page.
+struct TimeCard: View {
+    var card: Card
+    var onPage = false
+    @EnvironmentObject private var store: Store
+    @State private var picked: Date?
+    @State private var more = false
+    private let grid = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+    var body: some View {
+        let who = store.person(card), at = picked ?? card.slot, waiting = store.pending(card.id)
+        VStack(alignment: .leading, spacing: 0) {
+            CardHead(key: card.companyKey, logo: card.logo, face: onPage ? (who.name, true) : nil, title: who.name, line: who.line, onPage: onPage)
+            if let wrote = card.wrote { Say(text: wrote, who: .them) }
+            if waiting == nil, card.send?.isBusy != true {
+                ForEach(card.days(now: store.now), id: \.day) { d in
+                    Text(d.day).font(.rf(16, .bold)).foregroundColor(Look.cream).padding(.top, 16).accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: grid, spacing: 8) {
+                        ForEach(d.times, id: \.self) { t in
+                            Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { picked = t } } label: { Text(Words.clock(t)).lineLimit(1).minimumScaleFactor(0.7) }
+                                .buttonStyle(SlotStyle(on: t == at)).disabled(card.book != nil)
+                                .accessibilityLabel(d.day + ", " + Words.clock(t)).accessibilityAddTraits(t == at ? [.isSelected] : [])
+                        }
+                    }
+                    .padding(.top, 8)
+                }
+            }
+            if card.book == nil, let at { Say(text: waiting != nil || card.send?.isBusy == true ? card.draft ?? card.yes(to: at) : card.yes(to: at), who: card.send?.isBusy == true ? .me : .draft) }
+            if card.send?.state == "failed" { Trouble("Didn't go. " + (card.send?.error ?? "")) }
+            Group {
+                if let tap = waiting { Countdown(tap: tap, word: tap.path == "approve" ? "Sending" : tap.word) }
+                else if card.send?.isBusy == true { BusyKey(text: "Sending") }
+                else {
+                    Side {
+                        if let book = card.book {
+                            OutLink(url: book.absoluteString) { HStack(spacing: 8) { IconView(.out); Text("Open link") } }.buttonStyle(KeyStyle(kind: .gold, wide: true)).accessibilityIdentifier("open-link")
+                        } else if let at {
+                            Button { store.tap(Tap.slot(card, at: at, text: card.yes(to: at))) } label: { HStack(spacing: 8) { IconView(.send); Text("Approve") } }
+                                .buttonStyle(KeyStyle(kind: .leaf, wide: true))
+                                .accessibilityLabel("Approve, sends this to \(who.name)").accessibilityIdentifier("approve")
+                        }
+                        Button { store.tray = .change(card: card.id, start: card.draft ?? "Hey " + Words.first(who.name) + ", none of those work for me, sorry. Do you have anything on ") } label: {
+                            HStack(spacing: 8) { IconView(.pen); Text("None of these").lineLimit(1) }
+                        }
+                        .buttonStyle(KeyStyle(kind: at == nil && card.book == nil ? .gold : .no, wide: at == nil && card.book == nil)).accessibilityIdentifier("none")
+                        Button { withAnimation(Look.arrive) { more.toggle() } } label: { IconView(.more) }.buttonStyle(KeyStyle(kind: .no, square: true)).accessibilityLabel(more ? "Less" : "More")
+                    }
+                    if more { PutAway(card: card, done: "Done") }
+                }
+            }
+            .padding(.top, 14)
+        }
+    }
+}
+
+/// A time to pick: a plate that goes down, cream when picked.
+struct SlotStyle: ButtonStyle {
+    var on: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.rf(16, .bold)).foregroundColor(on ? Look.ink : Look.cream)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(RoundedRectangle(cornerRadius: 10).fill(on ? Look.cream : Look.plate))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(on ? Look.leaf : Look.lilac.opacity(0.4), lineWidth: on ? 3 : 1.5))
+            .offset(y: configuration.isPressed ? 3 : 0)
+            .animation(still ? nil : .easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
 /// A message nobody has read yet: one slim row, and the row is the tap. The Mac reads it and drafts an answer.
 struct NewMessage: View {
     var card: Card
@@ -255,7 +323,8 @@ struct CardView: View {
         case .resume: ResumeCard(card: card, onPage: onPage)
         case .people: PickCard(card: card, onPage: onPage)
         case .invite: InviteCard(card: card)
-        case .reply, .accepted, .followup: if case .unread? = card.talkStep { NewMessage(card: card) } else { TalkCard(card: card, onPage: onPage) }
+        case .reply, .accepted, .followup:
+            if case .unread? = card.talkStep { NewMessage(card: card) } else if card.isPicking { TimeCard(card: card, onPage: onPage) } else { TalkCard(card: card, onPage: onPage) }
         case .prep, .other: PlainCard(card: card, onPage: onPage)
         }
     }

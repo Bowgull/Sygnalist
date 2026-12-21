@@ -55,7 +55,9 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
 
     func text(_ key: String) -> String? { if case .text(let v)? = body[key] { return v } else { return nil } }
     func list(_ key: String) -> [String]? { if case .list(let v)? = body[key] { return v } else { return nil } }
-    func numbers(_ key: String) -> [Int]? { if case .numbers(let v)? = body[key] { return v } else { return nil } }
+    func numbers(_ key: String) -> [Int]? {
+        switch body[key] { case .numbers(let v)?: return v; case .list(let v)? where v.isEmpty: return []; default: return nil }   // [] reads back as either
+    }
     func number(_ key: String) -> Int? { if case .number(let v)? = body[key] { return v } else { return nil } }
 
     /// The card or job it is about, so its row can show the tap at once.
@@ -75,7 +77,8 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
         if path == "line", ["pause", "start"].contains(text("what")) { return "line" }
         if path == "slot" { return "slot|" + (about ?? "") }
         if path == "prepmine" {
-            let field = body["order"] != nil ? "order" : body["lit"] != nil ? "lit" : "txt"
+            if body["pass"] != nil { return nil }       // every pass is its own
+            let field = body["lead"] != nil ? "lead" : body["order"] != nil ? "order" : body["lit"] != nil ? "lit" : "txt"
             var i = ""
             if case .object(let o)? = body[field], case .number(let n)? = o["i"] { i = String(n) }
             return ["prepmine", company ?? "", text("w") ?? "", field, i].joined(separator: "|")
@@ -116,6 +119,14 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     /// His own order of one part of the prep. Saved on the Mac.
     public static func prepOrder(_ co: String, _ part: PrepSheet.Part, _ order: [Int]) -> Tap {
         Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "order": .numbers(order)], title: "Your order")
+    }
+    /// His ribbons and the order they make, in one save.
+    public static func prepRibbon(_ co: String, _ part: PrepSheet.Part, lead: [Int], order: [Int]) -> Tap {
+        Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "lead": .numbers(lead), "order": .numbers(order)], title: "Your lead questions")
+    }
+    /// He doesn't want this question: the Mac swaps in a spare in its place.
+    public static func prepPass(_ co: String, _ part: PrepSheet.Part, _ i: Int) -> Tap {
+        Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "pass": .object(["i": .number(i)])], title: "Pass on a question")
     }
     /// 1 Shaky, 2 Close, 3 Got it. 0 clears it.
     public static func prepLit(_ co: String, _ part: PrepSheet.Part, _ i: Int, _ n: Int) -> Tap {

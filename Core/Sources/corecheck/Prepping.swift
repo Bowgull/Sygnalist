@@ -24,6 +24,26 @@ func prep() async {
     same(a.mine.shakyFirst(.ask, count: 12).prefix(3), [1, 2, 3], "shaky first: none lit first, his order among them")
     same(a.mine.shakyFirst(.ask, count: 12).suffix(2), [4, 0], "then the lit ones, fewest first")
 
+    // Ribbons: the best ones start with one, his taps move them.
+    check(a.mine.isLead(.ask, 0, in: s) && a.mine.isLead(.ask, 2, in: s) && !a.mine.isLead(.ask, 3, in: s), "the best three start ribboned")
+    check(!a.mine.isLead(.say, 0, in: s), "nothing else does")
+    let up = a.mine.ribbon(.ask, 7, on: true, in: s)
+    same(up.lead, [0, 1, 2, 7], "a ribbon on joins the others")
+    same(Array(up.order.prefix(5)), [0, 1, 2, 7, 3], "and moves up right after them")
+    var m2 = a.applying([Tap.prepRibbon("tidewhistle", .ask, lead: up.lead, order: up.order)], co: "tidewhistle").mine
+    same(m2.order(.ask, count: 12).prefix(4), [0, 1, 2, 7], "it shows at once")
+    let down = m2.ribbon(.ask, 1, on: false, in: s)
+    same(down.lead, [0, 2, 7], "a ribbon off leaves the rest")
+    same(Array(down.order.prefix(5)), [0, 2, 7, 1, 3], "and drops just below them")
+    m2.apply(Tap.prepRibbon("tidewhistle", .ask, lead: [], order: down.order))
+    check(!m2.isLead(.ask, 0, in: s), "all off is all off, not back to the best three")
+    m2.apply(Tap.prepOrder("tidewhistle", .ask, [5, 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]))
+    check(!m2.isLead(.ask, 5, in: s), "a drag moves the question, the ribbon stays its own")
+    let lb = try! JSONDecoder().decode(Tap.self, from: JSONEncoder().encode(Tap.prepRibbon("c", .ask, lead: [], order: [1, 0])))
+    var m3 = PrepMine(); m3.apply(lb)
+    same(m3.parts[.ask]?.lead, [], "no ribbons survives the trip through the outbox file")
+    same(try! PrepAnswer.read(Data(#"{"prep": {"ask": [["g", 0, [["Q?"]]]]}, "mine": {"ask": {"lead": {"0": 1}}}}"#.utf8)).mine.parts[.ask]?.lead, [0], "ribbons read as a set or a list")
+
     // Broken and partial sheets.
     let thin = try! PrepAnswer.read(Data(#"{"prep": {"n": 1, "ask": [["x", 0, [["", "a", "b"], ["Q?"]]], "nope"], "story": {"a": "bad"}}, "mine": "?", "making": true}"#.utf8))
     same(thin.sheet?.items(.ask).map(\.q), ["Q?"], "a question with no words is dropped, a short one is kept")
@@ -80,6 +100,7 @@ func prep() async {
     let c = card(["slots": [ms(next), ms(later), ms(t0), ms(t0), "x", -5]])
     same(c.slots, [t0, later, next], "times, soonest first, once each, nonsense dropped")
     check(c.isPicking, "a card with times waits for a pick")
+    same(c.foldedLine, "Pick a time", "and says so when folded")
     same(c.days(now: t0.addingTimeInterval(60)).map(\.times.count), [1, 1], "a time gone by can't be picked, the rest go by day")
     same(c.yes(to: t0), "Hey Hana, " + Words.weekday(t0) + " at " + Words.clock(t0) + " works for me. Talk then!", "the yes he reads")
     let taps = Tap.slot(c, at: later, text: c.yes(to: later))

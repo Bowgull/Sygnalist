@@ -34,6 +34,7 @@ public struct PrepSheet: Decodable, Equatable, Sendable {
         public var then: String        // ask: what to ask next
         public var long: [String]      // say, usual: the long version. know: its lines
         public var angle: String       // the group's name, unless it is one of the best
+        public var gold: Bool          // one of the best: it starts with a ribbon
     }
     public struct Group: Equatable, Sendable {
         public var name: String
@@ -91,8 +92,8 @@ public struct PrepSheet: Decodable, Equatable, Sendable {
                 let items: [Item] = row[2].list.compactMap { x in
                     let q = x[0].text
                     guard !q.isEmpty else { return nil }
-                    return part == .ask ? Item(q: q, tells: x[1].text, then: x[2].text, long: [], angle: gold ? "" : name)
-                                        : Item(q: q, tells: "", then: "", long: x[1].texts, angle: gold ? "" : name)
+                    return part == .ask ? Item(q: q, tells: x[1].text, then: x[2].text, long: [], angle: gold ? "" : name, gold: gold)
+                                        : Item(q: q, tells: "", then: "", long: x[1].texts, angle: gold ? "" : name, gold: gold)
                 }
                 return items.isEmpty ? nil : Group(name: name, gold: gold, items: items)
             }
@@ -142,6 +143,7 @@ public struct PrepMine: Equatable, Sendable {
         public var order: [Int] = []
         public var lit: [Int: Int] = [:]
         public var txt: [Int: String] = [:]
+        public var lead: Set<Int>?          // his ribbons. Nil until he touches one: then the best ones carry them
         public init() {}
     }
     public var n: Int
@@ -157,6 +159,8 @@ public struct PrepMine: Equatable, Sendable {
             m.order = x["order"].list.compactMap { $0.number.map(Int.init) }
             for (k, v) in x["lit"].map { if let i = Int(k), let n = v.number, (1...3).contains(Int(n)) { m.lit[i] = Int(n) } }
             for (k, v) in x["txt"].map { if let i = Int(k), !v.text.isEmpty { m.txt[i] = v.text } }
+            if case .list(let l) = x["lead"] { m.lead = Set(l.compactMap { $0.number.map(Int.init) }) }
+            else if case .map(let l) = x["lead"] { m.lead = Set(l.compactMap { $0.value.isOn ? Int($0.key) : nil }) }
             p[w] = m
         }
         parts = p
@@ -170,6 +174,21 @@ public struct PrepMine: Equatable, Sendable {
         let o = (parts[w]?.order ?? []).filter { (0..<count).contains($0) }
         return Set(o).count == count && o.count == count ? o : Array(0..<count)
     }
+    /// A gold ribbon: a question he leads with.
+    public func isLead(_ w: PrepSheet.Part, _ i: Int, in sheet: PrepSheet) -> Bool {
+        if let l = parts[w]?.lead { return l.contains(i) }
+        return sheet.items(w)[safe: i]?.gold == true
+    }
+    /// The ribbon turned on moves it up with the other ribboned ones; turned off, it drops just below them.
+    public func ribbon(_ w: PrepSheet.Part, _ i: Int, on: Bool, in sheet: PrepSheet) -> (lead: [Int], order: [Int]) {
+        let n = sheet.items(w).count
+        var lead = Set((0..<n).filter { $0 != i && isLead(w, $0, in: sheet) })
+        if on { lead.insert(i) }
+        var o = order(w, count: n).filter { $0 != i }
+        let at = o.filter { lead.contains($0) }.count
+        o.insert(i, at: min(at, o.count))
+        return (lead.sorted(), o)
+    }
     /// Shaky first: fewest lanterns first, his order kept among the same.
     public func shakyFirst(_ w: PrepSheet.Part, count: Int) -> [Int] {
         order(w, count: count).enumerated().sorted { (lit(w, $0.element), $0.offset) < (lit(w, $1.element), $1.offset) }.map(\.element)
@@ -180,6 +199,7 @@ public struct PrepMine: Equatable, Sendable {
         guard tap.path == "prepmine", let w = tap.text("w").flatMap(PrepSheet.Part.init(rawValue:)) else { return }
         var m = parts[w] ?? Part()
         if let o = tap.numbers("order") { m.order = o }
+        if let l = tap.numbers("lead") { m.lead = Set(l) }
         if case .object(let l)? = tap.body["lit"], case .number(let i)? = l["i"], case .number(let n)? = l["n"] { m.lit[i] = n == 0 ? nil : n }
         if case .object(let l)? = tap.body["txt"], case .number(let i)? = l["i"], case .text(let t)? = l["text"] { m.txt[i] = t.isEmpty ? nil : t }
         parts[w] = m

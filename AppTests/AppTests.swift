@@ -180,10 +180,55 @@ final class Taps: Driver {
 }
 
 /// Very big text, and Apple's own check of every screen.
+final class Prep: Driver {
+    /// The prep on the company's page, one paper card per question, his marks, Pass, and Claude about the question.
+    func testPrep() {
+        open("day"); tab("Pipeline").tap(); company("tidewhistle")
+        reach(any("prep-ask-0")); shot("prep-page-1"); drag(from: 0.8, to: 0.3); shot("prep-page-2"); reach(any("prep-know")); shot("prep-page-3")
+        reach(any("prep-ask-0"), up: true).tap()
+        XCTAssert(text("1 of 12").waitForExistence(timeout: 5), "the first card")
+        XCTAssert(text("What it tells Marcus").exists); shot("prep-card-ask")
+        any("ribbon").tap(); settle(); any("lit-2").tap(); settle(); shot("prep-card-marked")
+        app.swipeLeft(); XCTAssert(text("2 of 12").waitForExistence(timeout: 5), "a swipe is the next one")
+        any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 2), "the first tap only arms it"); shot("prep-pass-armed")
+        Thread.sleep(forTimeInterval: 3.4); XCTAssert(text("Pass").exists && !text("Tap again to pass").exists, "it lets go after 3 seconds")
+        any("pass").tap(); Thread.sleep(forTimeInterval: 0.7); any("pass").tap()
+        XCTAssert(text("When a school is about to renew").waitForExistence(timeout: 10), "the second tap swaps in a spare")
+        any("edit").tap(); XCTAssert(any("words").waitForExistence(timeout: 3)); shot("prep-edit")
+        any("save").tap(); settle()
+        any("close").tap(); settle()
+        reach(any("prep-say-0")).tap(); XCTAssert(text("Open with").waitForExistence(timeout: 5)); shot("prep-card-say")
+        any("claude").tap(); XCTAssert(text("Shorter").waitForExistence(timeout: 5)); app.buttons["Shorter"].tap()
+        XCTAssert(any("use").waitForExistence(timeout: 15), "Claude's shorter line can be kept"); shot("prep-talk")
+        any("use").tap(); XCTAssert(text("Your words").waitForExistence(timeout: 10), "kept as his words"); shot("prep-own-words")
+        any("close").tap(); settle()
+        reach(any("prep-ask-more")).tap(); XCTAssert(text("Ask Marcus").waitForExistence(timeout: 5)); shot("prep-list")
+        any("close").tap(); settle()
+        reach(any("prep-know")).tap(); XCTAssert(text("things for this one").waitForExistence(timeout: 5)); shot("prep-know")
+        any("close").tap(); settle()
+        let deck = text("Opens the story"); if !deck.exists { reach(any("prep-know"), up: true) }
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Live twice as fast")).firstMatch).tap()
+        XCTAssert(text("What it proves here").waitForExistence(timeout: 5)); shot("prep-story")
+    }
+    /// They sent times: he picks one, reads the yes, and only Approve sends it.
+    func testPickATime() {
+        open("times")
+        let row = any("folded-beaconberry"); if row.exists { reach(row).tap(); settle() }
+        reach(text("Thursday")); shot("time-card")
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "10:30")).firstMatch).tap()
+        XCTAssert(text("works for me").waitForExistence(timeout: 3), "the yes he reads"); shot("time-picked")
+        reach(any("approve")).tap(); XCTAssert(text("Sending").waitForExistence(timeout: 3), "the ten seconds to take it back"); shot("time-sending")
+        let link = any("folded-otterby"); if link.exists { reach(link).tap(); settle() }
+        reach(any("open-link")); shot("time-booking-page")
+    }
+}
+
 final class Access: Driver {
     let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     func testBigToday() { open("today", big); pages("big-today", 5) }
     func testBigResume() { open("today", big); reach(any("resume-maplewhim")).tap(); settle(); pages("big-resume", 3) }
+    func testBigPrep() { open("day", big); tab("Pipeline").tap(); company("tidewhistle"); reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5)); shot("big-prep-card"); drag(from: 0.7, to: 0.3); shot("big-prep-card-2") }
+    func testBigWeather() { open("today", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); shot("biggest-weather"); open("today", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); tab("Pipeline").tap(); settle(); shot("biggest-pipeline") }
     func testBigCompany() { open("today", big); tab("Pipeline").tap(); settle(); shot("big-pipeline"); company("tidewhistle"); pages("big-company", 3) }
 
     @available(iOS 17.0, *) private func audit(_ name: String) throws {

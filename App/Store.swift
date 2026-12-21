@@ -4,10 +4,11 @@ import SygnalistCore
 /// What slides up from the bottom.
 enum Tray: Identifiable, Equatable {
     case ask(card: String?, key: String, name: String)
-    case change(card: String)
+    case change(card: String, start: String? = nil)
     case questions(card: String)
     case paper(String, title: String)
     case time(company: String)
+    case prep(company: String, start: PrepPlace)
     var id: String { "\(self)" }
 }
 
@@ -28,6 +29,8 @@ enum Tray: Identifiable, Equatable {
     @Published var find = ""
     @Published var agenciesOpen = false
     @Published var quietOpen = false
+    /// Each interview's prep as the Mac last sent it, by company key.
+    @Published private(set) var preps: [String: PrepAnswer] = [:]
 
     private(set) var mac: Mac?
     private let box: Outbox
@@ -136,6 +139,15 @@ enum Tray: Identifiable, Equatable {
         Task { try? await Task.sleep(nanoseconds: 20_000_000_000); withAnimation(Look.leave) { landed.removeAll { ids.contains($0.id) } } }
     }
 
+    // MARK: Prep
+
+    /// The prep with his taps that haven't reached the Mac yet.
+    func prep(_ co: String) -> PrepAnswer? { preps[co]?.applying(taps, co: co) }
+    func loadPrep(_ co: String) async {
+        guard let mac, let got = try? await mac.prep(co) else { return }
+        if preps[co] != got { withAnimation(UIStill.on ? nil : Look.arrive) { preps[co] = got } }
+    }
+
     // MARK: Tapping
 
     /// Written down first, then shown, then sent.
@@ -144,6 +156,18 @@ enum Tray: Identifiable, Equatable {
         Buzz.key()
         Task {
             do { try await box.add(tap) } catch Outbox.Trouble.tooLong { tell("Too long to send: " + tap.title); return } catch { tell("The phone couldn't save that tap: " + tap.title); return }
+            waiting = await box.waiting
+            show(); poke()
+        }
+    }
+    /// Several that must reach the Mac in this order.
+    func tap(_ taps: [Tap]) {
+        guard !taps.isEmpty else { Buzz.trouble(); load(); return }
+        Buzz.key()
+        Task {
+            for tap in taps {
+                do { try await box.add(tap) } catch { tell("The phone couldn't save that tap: " + tap.title); break }
+            }
             waiting = await box.waiting
             show(); poke()
         }
@@ -174,11 +198,13 @@ enum Tray: Identifiable, Equatable {
             waiting = await box.waiting
             if !got.done.isEmpty || !got.refused.isEmpty || !got.bad.isEmpty {
                 settled += got.done.map { ($0, Date()) }
-                for t in got.refused where ["change", "okanswers", "note", "time", "ask"].contains(t.path) { tell("The Mac didn't take it: " + t.title) }
+                for t in got.refused where ["change", "okanswers", "note", "time", "ask", "prepmine", "slot"].contains(t.path) { tell("The Mac didn't take it: " + t.title) }
                 for t in got.late { tell("Didn't reach the Mac: " + t.title) }
                 for t in got.changed { tell("It changed, so it wasn't sent. Look again: " + t.title) }
                 for t in got.unsure { tell("No answer from the Mac, so check this one: " + t.title) }
                 if got.done.contains(where: { ["approve", "applyforme", "person", "invite"].contains($0.path) }) { Buzz.went() }
+                // The prep first: the next read lets go of the taps it was showing.
+                for co in Set(got.done.filter { $0.path == "prepmine" }.compactMap(\.company)) { await loadPrep(co) }
                 await read()
             }
             show()

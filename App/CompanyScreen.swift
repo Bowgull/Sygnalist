@@ -29,6 +29,14 @@ struct CompanyPage: View {
             Button { store.tray = .ask(card: nil, key: c.key, name: c.name) } label: { HStack(spacing: 6) { TalkBubble(); Text("Ask about " + c.name) } }.buttonStyle(LinkStyle()).padding(.top, 18).accessibilityIdentifier("ask")
         }
         .padding(.bottom, 36)
+        .task(id: company.key) {
+            // While the page is open: now, then again now and then, sooner while the Mac is making it.
+            guard company.number > 0 else { return }
+            while !Task.isCancelled {
+                await store.loadPrep(company.key)
+                try? await Task.sleep(nanoseconds: (store.prep(company.key)?.making == true ? 8 : 60) * 1_000_000_000)
+            }
+        }
     }
 
     private var head: some View {
@@ -77,7 +85,12 @@ struct CompanyPage: View {
     }
 
     @ViewBuilder private var kit: some View {
-        if company.now == .soon, let p = company.row?.prep, !p.stories.isEmpty {
+        if company.now == .soon || company.now == .open, let a = store.prep(company.key), a.sheet != nil {
+            PrepRows(company: company, prep: a)
+        } else if company.now == .soon || company.now == .open, store.prep(company.key)?.making == true {
+            Heading("Prep")
+            BusyKey(text: "Making your prep sheet")
+        } else if company.now == .soon, let p = company.row?.prep, !p.stories.isEmpty {
             Heading("Prep sheet")
             Sheet {
                 part("Your \(min(3, p.stories.count)) stories")
