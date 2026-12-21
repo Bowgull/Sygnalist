@@ -207,7 +207,7 @@ final class Prep: Driver {
         reach(any("prep-know")).tap(); XCTAssert(text("things for this one").waitForExistence(timeout: 5)); shot("prep-know")
         any("close").tap(); settle()
         let deck = text("Opens the story"); if !deck.exists { reach(any("prep-know"), up: true) }
-        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Live twice as fast")).firstMatch).tap()
+        reach(any("story-twice")).tap()
         XCTAssert(text("What it proves here").waitForExistence(timeout: 5)); shot("prep-story")
     }
     /// A pass makes Claude ask on Today. Only Keep keeps it, and Settings can forget it.
@@ -228,8 +228,8 @@ final class Prep: Driver {
     func testPickATime() {
         open("times")
         let row = any("folded-beaconberry"); if row.exists { reach(row).tap(); settle() }
-        reach(text("Thursday")); shot("time-card")
-        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "10:30")).firstMatch).tap()
+        let first = any("slot-1907515500"); reach(first); drag(from: 0.6, to: 0.45); shot("time-card")
+        reach(first).tap()
         XCTAssert(text("works for me").waitForExistence(timeout: 3), "the yes he reads"); shot("time-picked")
         reach(any("approve")).tap(); XCTAssert(text("Sending").waitForExistence(timeout: 3), "the ten seconds to take it back"); shot("time-sending")
         let link = any("folded-otterby"); if link.exists { reach(link).tap(); settle() }
@@ -246,7 +246,7 @@ final class FourMore: Driver {
         reach(any("due-d0000001")).tap(); XCTAssert(text("Due ").waitForExistence(timeout: 5)); shot("due-take-home")
         any("due-done").tap(); gone(any("due-d0000001"), "Done takes it away")
         reach(text("Reposted")); shot("job-reposted")
-        reach(any("read-cover")); shot("resume-cover"); any("read-cover").tap(); XCTAssert(any("approve-cover").waitForExistence(timeout: 5)); shot("cover-letter")
+        reach(any("resume-cinderbell")).tap(); settle(); reach(any("read-cover")); shot("resume-cover"); any("read-cover").tap(); XCTAssert(any("approve-cover").waitForExistence(timeout: 5)); shot("cover-letter")
         any("approve-cover").tap(); settle(); XCTAssert(text("Your cover letter").waitForExistence(timeout: 10), "approved")
         tab("Pipeline").tap(); settle(); reach(any("add-interview")).tap(); XCTAssert(text("Add an interview").waitForExistence(timeout: 5)); shot("add-interview")
         any("add-it").tap(); settle(); shot("add-interview-missing")

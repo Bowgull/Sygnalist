@@ -101,6 +101,7 @@ struct TimeCard: View {
                             Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { picked = t } } label: { Text(Words.clock(t)).lineLimit(1).minimumScaleFactor(0.7) }
                                 .buttonStyle(SlotStyle(on: t == at)).disabled(card.book != nil)
                                 .accessibilityLabel(d.day + ", " + Words.clock(t)).accessibilityAddTraits(t == at ? [.isSelected] : [])
+                                .accessibilityIdentifier("slot-\(Int(t.timeIntervalSince1970))")
                         }
                     }
                     .padding(.top, 8)

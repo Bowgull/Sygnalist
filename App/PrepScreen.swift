@@ -79,7 +79,7 @@ struct PrepRows: View {
                     Heading("Your stories")
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
-                            ForEach(sheet.stories) { s in Button { open(.story(s.id)) } label: { StoryCard(story: s) }.buttonStyle(PressStyle()) }
+                            ForEach(sheet.stories) { s in Button { open(.story(s.id)) } label: { StoryCard(story: s) }.buttonStyle(PressStyle()).accessibilityIdentifier("story-" + s.id) }
                         }
                         .padding(.horizontal, 20).padding(.vertical, 6)
                     }
@@ -254,6 +254,8 @@ struct PrepTray: View {
     @State private var passing: Set<String> = []
     @State private var said = ""
     @State private var tick = 0
+    @Environment(\.dynamicTypeSize) private var size
+    private func keys(_ n: Int) -> [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 8), count: n) }
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -420,7 +422,7 @@ struct PrepTray: View {
                 })
                 .accessibilityAction(named: "Next question") { step(w, at, by: 1, of: o.count) }
                 .accessibilityAction(named: "Last question") { step(w, at, by: -1, of: o.count) }
-                HStack(spacing: 8) {
+                LazyVGrid(columns: keys(size.isAccessibilitySize ? 2 : 4), spacing: 8) {
                     Button { cameFrom = [.card(w, at: at)]; go(.talk(w, i)) } label: { VStack(spacing: 3) { TalkBubble(); Text("Claude") } }
                         .buttonStyle(KeyStyle(kind: .claude, wide: true)).accessibilityLabel("Talk to Claude").accessibilityIdentifier("claude")
                     ForEach(1...3, id: \.self) { n in
@@ -653,7 +655,7 @@ struct PrepTray: View {
                 .onChange(of: rows.count) { _ in withAnimation(still ? nil : Look.arrive) { reader.scrollTo("bottom") } }
             }
             let waiting = rows.last?.element.isHis == true
-            HStack(spacing: 8) {
+            LazyVGrid(columns: keys(size.isAccessibilitySize ? 1 : w.chips(who).count), spacing: 8) {
                 ForEach(w.chips(who), id: \.self) { chip in
                     Button { send(chip, c, w, i) } label: { Text(chip).lineLimit(1).minimumScaleFactor(0.7) }
                         .buttonStyle(KeyStyle(kind: .plate, wide: true)).disabled(waiting)
@@ -727,13 +729,13 @@ struct Wrap: Layout {
             if x > 0, x + z.width > w { y += line + spacing; x = 0; line = 0 }
             x += z.width + spacing; line = max(line, z.height); most = max(most, x - spacing)
         }
-        return CGSize(width: min(most, w), height: y + line)
+        return CGSize(width: w.isFinite ? w : most, height: y + line)   // the full width, so placing wraps where measuring did
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = b.minX, y = b.minY, line: CGFloat = 0
         for s in subviews {
             let z = s.sizeThatFits(.unspecified)
-            if x > b.minX, x + z.width > b.maxX { y += line + spacing; x = b.minX; line = 0 }
+            if x > b.minX, x + z.width > b.maxX + 0.5 { y += line + spacing; x = b.minX; line = 0 }
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
             x += z.width + spacing; line = max(line, z.height)
         }

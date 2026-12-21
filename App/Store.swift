@@ -231,7 +231,9 @@ enum Tray: Identifiable, Equatable {
                 if got.done.contains(where: { ["approve", "applyforme", "person", "invite"].contains($0.path) }) { Buzz.went() }
                 // The prep first: the next read lets go of the taps it was showing.
                 if got.done.contains(where: { ["learn", "prepq"].contains($0.path) }) { await loadLearned(now: true) }
-                for co in Set(got.done.filter { ["prepmine", "prepq"].contains($0.path) }.compactMap(\.company)) { await loadPrep(co) }
+                var cos = Set(got.done.filter { ["prepmine", "prepq"].contains($0.path) }.compactMap(\.company))
+                if got.done.contains(where: { $0.path == "learn" }) { cos.formUnion(preps.filter { !$0.value.learn.isEmpty }.keys) }   // his answer leaves the sheet's list too
+                for co in cos { await loadPrep(co) }
                 await read()
             }
             show()
