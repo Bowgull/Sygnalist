@@ -6,7 +6,8 @@ import UserNotifications
 struct TestAlert: View {
     @State private var says = ""
     var body: some View {
-        Group { if !says.isEmpty { Text(says).font(.rf(15, .semibold)).foregroundColor(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 10).fill(Look.off)).padding(.bottom, 8) } }
+        // Never empty: work hung on a view with nothing in it never starts.
+        VStack(spacing: 0) { Color.clear.frame(height: 1); if !says.isEmpty { Text(says).font(.rf(15, .semibold)).foregroundColor(.white).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 10).fill(Look.off)).padding(.bottom, 8) } }
             .task { if says.isEmpty { says = await TestAlert.set() } }
     }
     private static func set() async -> String {

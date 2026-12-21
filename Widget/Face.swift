@@ -42,7 +42,7 @@ struct MediumFace<Again: View>: View {
 
     private var heard: String {
         guard glance.hasAddress else { return "No Mac address in this copy" }
-        let ago = glance.heard.map { Words.minutes($0, now: glance.at) }
+        let ago = glance.heard.map { Words.minutes($0, now: glance.at).replacingOccurrences(of: " ", with: "\u{A0}") }
         return glance.reached ? "Mac, " + (ago ?? "just now") : "Can't reach Mac" + (ago.map { ". Last heard " + $0 } ?? "")
     }
     private func note(_ text: String) -> some View {
