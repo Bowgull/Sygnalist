@@ -164,10 +164,9 @@ func questions() {
 
 /// Someone who finds him jobs.
 func agencies() {
-    let s = state(fixture("today"))!, t = Trail(s.companies(at: s.at), agencies: s.agencies, now: s.at)
-    same(t.legs.map(\.title), ["Interview", "Talking", "Getting ready", "Agencies", "Applied"], "right before Applied")
-    let leg = t.legs[3]; check(leg.lit && leg.companies.isEmpty, "a group of their own"); same(leg.count, 2, "two")
-    let a = leg.agencies[0], b = leg.agencies[1]
+    let s = state(fixture("today"))!, t = Trail(s.companies(at: s.at), now: s.at)
+    same(t.legs.map(\.title), ["Interview", "Talking", "Getting ready", "Applied"], "agencies are not on the trail")
+    same(s.agencies.count, 2, "two"); let a = s.agencies[0], b = s.agencies[1]
     same([a.line, b.line], ["Philippa Sorrel", "Not signed up yet"], "who he knows there"); same([a.stands(s.at), b.stands(s.at)], ["You signed up 12 days ago", "Not signed up yet"], "how it stands")
     same(a.jobs.map(\.name), ["Copperwren", "Onboarding Manager"], "the jobs that came through"); same(b.at, nil, "no day is never today")
     same(a.story.map(\.text), ["Email from Philippa", "You signed up"], "what happened"); same(a.story[0].kind, .big, "their words are big")
@@ -201,6 +200,16 @@ func reminders() {
         var p = o["pipeline"] as! [String: Any]; p["stages"] = (p["stages"] as! [String: Any]).mapValues { v in (v as? [[String: Any]])?.map { r in var r = r; r["rounds"] = (r["rounds"] as? [[String: Any]])?.map { x in var x = x; if x["went"] as? Bool != true, x["at"] != nil { x["at"] = ms }; return x }; return r } ?? v }; o["pipeline"] = p })!
     let night = moved.reminders(now: moved.at, ny).filter { $0.id.hasSuffix("-day") }
     check(!night.isEmpty && night.allSatisfy { $0.at.timeIntervalSince1970 == 1_919_955_600 - 90_000 && ny.component(.hour, from: $0.at) == ny.component(.hour, from: Date(timeIntervalSince1970: 1_919_955_600)) }, "the same clock time the day before, whatever the clocks do")
+}
+
+/// Connections: people, not companies.
+func connections() {
+    let s = state(fixture("today"))!, l = s.connections
+    same(l.first?.name, "Priya Ramanand", "who wrote last comes first"); same(l.map(\.isHisMove), l.map(\.isHisMove).sorted { $0 && !$1 }, "and so does everyone who did")
+    check(l.allSatisfy { $0.state != .asked } && l.count == s.folk.filter { $0.state != .asked }.count, "everyone past asked, once")
+    let rest = l.filter { !$0.isHisMove }.compactMap(\.last); same(rest, rest.sorted(by: >), "then the latest")
+    same(l[0].place, "Recruiter at Tidewhistle", "what they do and where"); same(l.first { $0.state == .yes }!.stands(s.at).prefix(9), "Connected", "the word is Connected")
+    var p = l[0]; p.title = "Recruiter at Tidewhistle Group"; same(p.place, "Recruiter at Tidewhistle", "never twice"); p.title = nil; same(p.place, "Tidewhistle", "or just where")
 }
 
 /// A job that rules him out, and one that is gone.
@@ -241,7 +250,7 @@ func calm() {
     same(ids(t, "Needs you", pending: [id("tidewhistle")]).laid, ["tidewhistle", "lanternfishlabs", "kitepaper"], "one counting down stays laid out, and the next opens")
     let sending = s.applying([Tap.approve(s.needs.first { $0.id == id("tidewhistle") }!, at: s.at - 60)!], now: s.at).today(now: s.at)
     same(ids(sending, "Needs you").laid, ["tidewhistle", "lanternfishlabs", "kitepaper"], "and so does one that is sending")
-    same(t.people.filter { $0.talkStep != .unread(why: nil) }.map(\.foldedLine), ["Hi! Yes it is. You are meeting Marcus next. Is video okay?", "Said yes. Hello is ready", "Said yes. Hello is ready", "Client Success Lead at Brambleby"], "the one line")
+    same(t.people.filter { $0.talkStep != .unread(why: nil) }.map(\.foldedLine), ["Hi! Yes it is. You are meeting Marcus next. Is video okay?", "Connected. Hello is ready", "Connected. Hello is ready", "Client Success Lead at Brambleby"], "the one line")
 
     let people = t.sections().first { $0.title == "People" }!
     same(people.count, 4, "every one is counted"); same(people.items.count, 2, "but companies to add from are one row of logos")
@@ -368,7 +377,7 @@ func trail() {
     same(all.first { $0.key == "fernhollow" }!.line(now, find: "gus"), CompanyLine(text: "Gus Whitlow. Asked 4 days ago", tone: .person), "and says who")
     same(all.first { $0.key == "tidewhistle" }!.line(now), CompanyLine(text: "Answer Priya, 1 more to do", tone: .his), "what is on him")
     same(all.first { $0.key == "copperwren" }!.interviewLine(now)?.text, "How did it go?", "interview line")
-    same(Set(all.filter(Trail.Pick.inside.takes).map(\.key)), ["tidewhistle", "lanternfishlabs", "mosswick", "velvetpine", "thimblewood", "sagelantern"], "someone said yes")
+    same(Set(all.filter(Trail.Pick.people.takes).map(\.key)), ["tidewhistle", "lanternfishlabs", "mosswick", "velvetpine", "thimblewood", "sagelantern"], "someone said yes")
     let story = all.first { $0.key == "tidewhistle" }!.story(now)
     same(story.map(\.at), story.map(\.at).sorted(by: >), "newest first")
     check(!story.contains { $0.text == "Priya wrote back" }, "her message is on the card, not twice")

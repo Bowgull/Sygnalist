@@ -26,6 +26,7 @@ enum Tray: Identifiable, Equatable {
     @Published var open: (id: String, group: ResumeGroup)?
     @Published var pick = Trail.Pick.all
     @Published var find = ""
+    @Published var agenciesOpen = false
     @Published var quietOpen = false
 
     private(set) var mac: Mac?

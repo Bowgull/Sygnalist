@@ -123,12 +123,12 @@ extension MacState {
 
 public struct Trail: Equatable, Sendable {
     public enum Pick: String, CaseIterable, Sendable {
-        case all = "All", mine = "Your move", inside = "Someone said yes"
+        case all = "All", mine = "Your move", people = "Connections"
         public func takes(_ c: Company) -> Bool {
             switch self {
             case .all: return true
             case .mine: return c.isHisMove
-            case .inside: return !c.inside.isEmpty
+            case .people: return !c.inside.isEmpty
             }
         }
     }
@@ -136,15 +136,14 @@ public struct Trail: Equatable, Sendable {
         public var title: String
         public var lit: Bool
         public var companies: [Company] = []
-        public var agencies: [Agency] = []
-        public var count: Int { companies.count + agencies.count }
+        public var count: Int { companies.count }
         public var id: String { title }
     }
     public var legs: [Leg]
     public var quiet: [Company]
 
     /// Every company on one trail, the closest to a job at the top.
-    public init(_ all: [Company], agencies: [Agency] = [], now: Date) {
+    public init(_ all: [Company], now: Date) {
         let moving = all.filter { !$0.isQuiet(now) }
         func leg(_ title: String, _ stages: [String], lit: Bool, talk: Bool = false) -> Leg {
             Leg(title: title, lit: lit, companies: moving.enumerated().filter { talk ? $0.element.isTalk : stages.contains($0.element.stage) }
@@ -153,7 +152,7 @@ public struct Trail: Equatable, Sendable {
         legs = [leg("Offer", ["offer"], lit: true), leg("Interview", ["booked", "interview"], lit: true),
                 leg("Talking", [], lit: true, talk: true),
                 leg("Getting ready", ["readyForYou", "gettingReady"], lit: true),
-                Leg(title: "Agencies", lit: true, agencies: agencies), leg("Applied", ["applied", "confirmed"], lit: false)]
+                leg("Applied", ["applied", "confirmed"], lit: false)]
             .filter { $0.count > 0 }
         quiet = all.filter { $0.isQuiet(now) }
     }
@@ -184,9 +183,9 @@ extension Company {
         }
     }
 
-    public func line(_ time: Date, find: String = "", pick: Trail.Pick = .all) -> CompanyLine? {
+    public func line(_ time: Date, find: String = "") -> CompanyLine? {
         let f = find.trimmed?.lowercased()
-        let hit = f != nil ? (name.lowercased().contains(f!) ? nil : folk.first { $0.name.lowercased().contains(f!) }) : pick == .inside ? inside.first : nil
+        let hit = f != nil ? (name.lowercased().contains(f!) ? nil : folk.first { $0.name.lowercased().contains(f!) }) : nil
         if let hit { return CompanyLine(text: hit.name + ". " + hit.stands(time), tone: .person) }
         if let first = needs.first { return CompanyLine(text: first.verb + (needs.count > 1 ? ", \(needs.count - 1) more to do" : ""), tone: .his) }
         if let making { return CompanyLine(text: making.doing, tone: .person) }
@@ -215,7 +214,7 @@ extension Company {
         for p in folk {
             let f = Words.first(p.name)
             add(p.asked, "You asked \(p.name) to connect")
-            add(p.yes, "\(f) said yes", .person)
+            add(p.yes, "\(f) connected", .person)
             if let text = p.text { add(p.wrote, "You wrote to \(f)", me: text) }
             // Their message is already on the card that waits for his answer.
             if !needs.contains(where: { $0.who == p.name && $0.wrote != nil }) { add(p.back, "\(f) wrote back", .big, them: p.reply) }
@@ -229,13 +228,30 @@ extension Company {
     }
 }
 
+extension MacState {
+    /// Everyone who is more than asked. Whoever wrote last is waiting on him, so they come first.
+    public var connections: [Folk] {
+        folk.filter { $0.state != .asked }.enumerated().sorted { a, b in
+            let x = a.element, y = b.element
+            if (x.state == .back) != (y.state == .back) { return x.state == .back }
+            return (x.last ?? .distantPast, b.offset) > (y.last ?? .distantPast, a.offset)
+        }.map(\.element)
+    }
+}
+
 extension Folk {
-    /// "Said yes 3 days ago"
+    /// When something last happened with them.
+    public var last: Date? { state == .back ? back : answered ?? wrote ?? yes }
+    /// They wrote last.
+    public var isHisMove: Bool { state == .back }
+    /// "Recruiter at Tidewhistle". Their own title may name the company already.
+    public var place: String { [title?.components(separatedBy: " at ")[0].trimmed, company].compactMap { $0 }.joined(separator: " at ") }
+    /// "Connected 3 days ago"
     public func stands(_ time: Date) -> String {
         func with(_ word: String, _ day: Date?) -> String { word + (day.map { " " + Words.since($0, now: time) } ?? "") }
         switch state {
         case .asked: return with("Asked", asked)
-        case .yes: return with("Said yes", yes)
+        case .yes: return with("Connected", yes)
         case .wrote: return with("You wrote", answered ?? wrote)
         case .back: return with("Wrote back", back)
         }

@@ -50,7 +50,7 @@ struct TalkCard: View {
         VStack(alignment: .leading, spacing: 0) {
             CardHead(key: card.companyKey, logo: card.logo, face: onPage ? (who.name, true) : nil, title: who.name, line: who.line, onPage: onPage)
             if let wrote = card.wrote { Say(text: wrote, who: .them) } else if let yes = who.yes {
-                Text("Said yes " + Words.since(yes, now: store.now)).font(.rf(14, .semibold)).foregroundColor(Look.leaf).padding(.top, 8).padding(.leading, 50)
+                Text("Connected " + Words.since(yes, now: store.now)).font(.rf(14, .semibold)).foregroundColor(Look.leaf).padding(.top, 8).padding(.leading, 50)
             }
             if card.wrote == nil, card.talkStep != .approve, card.talkStep != .sending, let line = card.line, line != who.line {
                 Text(line).font(.rf(14, .semibold)).foregroundColor(Look.leaf).padding(.top, 8).padding(.leading, 50)
@@ -323,41 +323,57 @@ struct ResumeCard: View {
     }
 }
 
-/// Their questions as one key, the resume, then the one key that sends it.
+/// What he is missing in one red line. With nothing left to approve the send comes next, else what needs his yes does.
 struct ApplyBody: View {
     var card: Card
     @EnvironmentObject private var store: Store
+    @State private var allGaps = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let word = card.questionsWord, !card.isSending {
-                Group {
-                    if card.ok?.answers == true { Button(action: ask) { slot(word) }.buttonStyle(RowStyle()) }
-                    else { Button(action: ask) { HStack(spacing: 8) { IconView(.pen); Text(word) } }.buttonStyle(KeyStyle(kind: .leaf, wide: true)) }
-                }
-                .accessibilityIdentifier("questions").padding(.bottom, 12)
-            }
-            small("Resume")
-            if let pdf = card.pdf {
-                Button { Buzz.key(); store.tray = .paper(pdf, title: card.title) } label: { slot("Read the resume") }.buttonStyle(RowStyle())
-                if card.ok?.pdf == true { yes("Resume approved") } else {
-                    Side {
-                        Button { store.tap(.okResume(card)) } label: { HStack(spacing: 8) { IconView(.check); Text("Approve") } }.buttonStyle(KeyStyle(kind: .leaf, wide: true))
-                            .accessibilityLabel("Approve the resume").accessibilityIdentifier("approve-resume")
-                        Button { store.tray = .ask(card: card.id, key: card.co ?? card.companyKey, name: card.companyName) } label: { HStack(spacing: 8) { IconView(.pen); Text("Change") } }
-                            .buttonStyle(KeyStyle(kind: .no)).accessibilityLabel("Change the resume")
-                    }
-                    .padding(.top, 10)
-                }
-            } else { Text("The resume didn't build. Ask Claude to try again.").font(.rf(15)).foregroundColor(Look.rust) }
-
-            if let gaps = card.gaps, !gaps.isEmpty {
-                small("They want, you don't have").padding(.top, 10)
-                ForEach(gaps, id: \.self) { Text($0).font(.rf(15, .semibold)).foregroundColor(Look.rust) }
-            }
-            foot
-            OutLink(url: card.url) { slot("Open the posting") }.padding(.top, 12)
+            missing
+            if card.left > 0 || card.pdf == nil { questions; resume; foot } else { foot; Color.clear.frame(height: 14); questions; resume }
+            OutLink(url: card.url) { slot("Open the posting") }.padding(.top, 8)
         }
+    }
+
+    @ViewBuilder private var missing: some View {
+        if let gaps = card.gaps, let first = gaps.first {
+            Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { allGaps.toggle() } } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(first).font(.rf(15, .semibold)).foregroundColor(Color(hex: 0xA3211B))
+                    if allGaps { ForEach(Array(gaps.dropFirst().enumerated()), id: \.offset) { Text($0.element).font(.rf(15, .medium)).foregroundColor(Look.ink).padding(.top, 7) } }
+                    else if gaps.count > 1 { Text("and \(gaps.count - 1) more").font(.rf(14, .medium)).foregroundColor(Look.brown).padding(.top, 2) }
+                }
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(RowStyle()).disabled(gaps.count < 2).padding(.bottom, 12)
+            .accessibilityElement(children: .combine).accessibilityLabel("They want, you don't have: " + (allGaps ? gaps.joined(separator: ". ") : first + (gaps.count > 1 ? ", and \(gaps.count - 1) more" : ""))).accessibilityIdentifier("missing")
+        }
+    }
+    @ViewBuilder private var questions: some View {
+        if let word = card.questionsWord, !card.isSending {
+            Group {
+                if card.ok?.answers == true { Button(action: ask) { slot(word, done: true) }.buttonStyle(RowStyle()) }
+                else { Button(action: ask) { HStack(spacing: 8) { IconView(.pen); Text(word) } }.buttonStyle(KeyStyle(kind: .leaf, wide: true)) }
+            }
+            .accessibilityIdentifier("questions").padding(.bottom, 8)
+        }
+    }
+    @ViewBuilder private var resume: some View {
+        if let pdf = card.pdf {
+            let done = card.ok?.pdf == true
+            Button { Buzz.key(); store.tray = .paper(pdf, title: card.title) } label: { slot(done ? "Your resume" : "Read the resume", done: done) }.buttonStyle(RowStyle()).accessibilityIdentifier("read-resume")
+            if !done {
+                Side {
+                    Button { store.tap(.okResume(card)) } label: { HStack(spacing: 8) { IconView(.check); Text("Approve") } }.buttonStyle(KeyStyle(kind: .leaf, wide: true))
+                        .accessibilityLabel("Approve the resume").accessibilityIdentifier("approve-resume")
+                    Button { store.tray = .ask(card: card.id, key: card.co ?? card.companyKey, name: card.companyName) } label: { HStack(spacing: 8) { IconView(.pen); Text("Change") } }
+                        .buttonStyle(KeyStyle(kind: .no)).accessibilityLabel("Change the resume")
+                }
+                .padding(.top, 10)
+            }
+        } else { Text("The resume didn't build. Ask Claude to try again.").font(.rf(15)).foregroundColor(Look.rust) }
     }
 
     private func ask() { Buzz.key(); store.tray = .questions(card: card.id) }
@@ -407,10 +423,10 @@ struct ApplyBody: View {
         Button { store.tap(.putAway(card, .done)) } label: { HStack(spacing: 8) { IconView(.check); Text(word) } }.buttonStyle(KeyStyle(kind: .leaf, wide: true)).padding(.top, 10)
     }
     private func why(_ text: String) -> some View { Text(text).font(.rf(15, .semibold)).foregroundColor(Look.rust).padding(.top, 10).fixedSize(horizontal: false, vertical: true) }
-    private func small(_ text: String) -> some View { Text(text).font(.rf(14, .semibold)).foregroundColor(Look.brown).padding(.bottom, 2) }
     private func yes(_ text: String) -> some View { HStack(spacing: 6) { IconView(.check, size: 18); Text(text) }.font(.rf(15, .bold)).foregroundColor(Look.yes).frame(minHeight: 40) }
-    private func slot(_ text: String) -> some View {
-        HStack { Text(text); Spacer(); IconView(.next, size: 16) }.font(.rf(15, .semibold)).foregroundColor(Look.brown)
+    private func slot(_ text: String, done: Bool = false) -> some View {
+        HStack { Text(text); Spacer(); if done { IconView(.check, size: 20).foregroundColor(Look.yes) }; IconView(.next, size: 16).foregroundColor(Look.brown) }.font(.rf(15, .semibold)).foregroundColor(Look.ink)
+            .accessibilityElement(children: .combine).accessibilityValue(done ? "Approved" : "")
             .padding(.horizontal, 10).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 10).fill(Look.peek))
     }
 }

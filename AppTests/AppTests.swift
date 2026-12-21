@@ -60,7 +60,8 @@ final class Screens: Driver {
     }
     func testAgency() {
         open("today"); tab("Pipeline").tap(); settle()
-        reach(any("agency-agnettlebanktalent")); shot("pipeline-agencies"); any("agency-agnettlebanktalent").tap()
+        XCTAssertFalse(any("agency-agnettlebanktalent").exists, "not on the trail"); any("pick-people").tap(); any("agencies").tap()
+        reach(any("agency-agnettlebanktalent")).tap()
         XCTAssert(text("Jobs through them").waitForExistence(timeout: 5)); shot("agency")
         any("company-copperwren").tap(); XCTAssert(text("Through Nettlebank Talent").waitForExistence(timeout: 5)); shot("company-through-agency")
         any("back").tap(); XCTAssert(text("Jobs through them").waitForExistence(timeout: 5), "back goes to the agency")
@@ -75,7 +76,8 @@ final class Screens: Driver {
         reach(any("quiet")).tap(); shot("pipeline-quiet-open")
         for _ in 0..<5 { app.swipeDown() }
         any("pick-mine").tap(); shot("pipeline-your-move")
-        any("pick-inside").tap(); shot("pipeline-said-yes")
+        any("pick-people").tap(); shot("connections")
+        any("agencies").tap(); XCTAssert(any("agency-agnettlebanktalent").waitForExistence(timeout: 5)); shot("connections-agencies")
         any("find").tap(); any("find").typeText("Marcus"); settle()
         XCTAssert(any("company-tidewhistle").exists, "found by a person's name"); shot("pipeline-find")
     }
@@ -95,7 +97,7 @@ final class Screens: Driver {
         reach(app.buttons["Change"].firstMatch).tap(); XCTAssert(any("edit").waitForExistence(timeout: 5)); shot("tray-change")
         app.buttons["Cancel"].tap(); gone(any("edit"), "cancel closes it")
         reach(any("resume-maplewhim")).tap(); settle(); shot("resume-open")
-        reach(text("Read the resume")).tap(); XCTAssert(any("close").waitForExistence(timeout: 5)); shot("tray-resume"); any("close").tap(); gone(any("close"), "close closes it")
+        reach(any("read-resume")).tap(); XCTAssert(any("close").waitForExistence(timeout: 5)); shot("tray-resume"); any("close").tap(); gone(any("close"), "close closes it")
         reach(app.buttons["Change the resume"]).tap(); XCTAssert(any("say").waitForExistence(timeout: 5)); shot("tray-ask")
     }
     func testFirstRun() {
@@ -150,6 +152,7 @@ final class Taps: Driver {
     func testResumeToSending() {
         open("today")
         reach(any("resume-maplewhim")).tap()
+        reach(any("missing")).tap(); settle(); shot("missing-open")
         XCTAssertFalse(any("send-application").exists && any("send-application").isEnabled, "nothing goes before both yeses")
         reach(any("questions")).tap(); let yes = any("these-are-right"); XCTAssert(yes.waitForExistence(timeout: 5)); XCTAssertFalse(yes.isEnabled, "dim until all are filled"); shot("questions-1")
         for _ in 0..<6 where !any("menu-4").isHittable { drag(from: 0.6, to: 0.4) }

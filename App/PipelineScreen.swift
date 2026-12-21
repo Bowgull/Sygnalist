@@ -25,10 +25,11 @@ struct PipelineList: View {
                 let hits = Trail.find(store.find, in: all)
                 if hits.isEmpty { calm("Nothing by that name.") } else { rows(hits).padding(.top, 6) }
             } else {
-                Picks(all: all)
-                if store.pick == .all { trail(Trail(all, agencies: state.agencies, now: now)) } else {
-                    let l = all.filter(store.pick.takes)
-                    if l.isEmpty { calm(store.pick == .mine ? "Nothing is on you right now." : "Nobody has said yes yet.") } else { rows(l).padding(.top, 6) }
+                Picks(all: all, people: state.connections.count)
+                switch store.pick {
+                case .all: trail(Trail(all, now: now))
+                case .mine: let l = all.filter(store.pick.takes); if l.isEmpty { calm("Nothing is on you right now.") } else { rows(l).padding(.top, 6) }
+                case .people: connections(now)
                 }
             }
         }
@@ -59,36 +60,83 @@ struct PipelineList: View {
                         Text("\(leg.count)").font(.rf(17, .bold)).foregroundColor(Look.lilac)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                    if !leg.companies.isEmpty { rows(leg.companies) }
-                    ForEach(leg.agencies) { a in
-                        if a.id != leg.agencies.first?.id { Rectangle().fill(Look.line).frame(height: 1) }
-                        AgencyRow(agency: a)
-                    }
+                    rows(leg.companies)
                 }
                 .padding(.bottom, 14)
             }
         }
         .padding(.top, 18)
-        if !t.quiet.isEmpty { quiet(t.quiet) }
-    }
-    private func quiet(_ l: [Company]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        if !t.quiet.isEmpty {
             Hairline().padding(.top, 16)
-            Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { store.quietOpen.toggle() } } label: {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 7) {
-                        Text("No word in 2 weeks").font(.rf(17, .bold)); Text("\(l.count)").font(.rf(17)); Spacer()
-                        IconView(.next, size: 16).rotationEffect(.degrees(store.quietOpen ? 90 : 0))
-                    }
-                    if !store.quietOpen {
-                        HStack(spacing: 7) { ForEach(l.prefix(6)) { Logo(named: $0.logo, size: 34).opacity(0.7) }; if l.count > 6 { Text("+\(l.count - 6)").font(.rf(15, .semibold)) } }
-                    }
-                }
-                .foregroundColor(Look.lilac).padding(.vertical, 12)
-            }
-            .buttonStyle(RowStyle()).accessibilityElement(children: .combine).accessibilityValue(store.quietOpen ? "Open" : "Folded").accessibilityIdentifier("quiet")
-            if store.quietOpen { rows(l) }
+            Drawer(title: "No word in 2 weeks", logos: t.quiet.map(\.logo), id: "quiet", open: $store.quietOpen) { rows(t.quiet) }
         }
+    }
+    /// The agencies, folded, then everyone he knows. The person leads, the company is the small line.
+    @ViewBuilder private func connections(_ now: Date) -> some View {
+        let l = state.connections
+        if !state.agencies.isEmpty {
+            Drawer(title: "Agencies", logos: state.agencies.map(\.logo), id: "agencies", big: true, open: $store.agenciesOpen) {
+                VStack(spacing: 0) { ForEach(state.agencies) { a in if a.id != state.agencies.first?.id { Rectangle().fill(Look.line).frame(height: 1) }; AgencyRow(agency: a) } }
+            }
+            .padding(.top, 6)
+        }
+        if l.isEmpty { calm("No connections yet.") } else {
+            Heading("People", l.count)
+            ForEach(l) { p in
+                if p.id != l.first?.id { Rectangle().fill(Look.line).frame(height: 1) }
+                KnownRow(person: p, now: now)
+            }
+        }
+    }
+}
+
+/// Someone he knows. Gold only when they wrote last.
+struct KnownRow: View {
+    var person: Folk
+    var now: Date
+    @EnvironmentObject private var store: Store
+    var body: some View {
+        Button { Buzz.key(); store.path.append(person.home) } label: {
+            HStack(spacing: 12) {
+                Logo(named: person.logo)
+                Side(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(person.name).font(.rf(17, .bold)).foregroundColor(Look.cream)
+                        Text(person.place).font(.rf(15)).foregroundColor(Look.lilac)
+                    }
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(person.stands(now)).font(.rf(14, person.isHisMove ? .bold : .regular)).foregroundColor(person.isHisMove ? Look.gold : Look.lilac).multilineTextAlignment(.trailing).frame(maxWidth: 92, alignment: .trailing)
+                }
+            }
+            .padding(.vertical, 10).frame(minHeight: 60)
+        }
+        .buttonStyle(RowStyle()).accessibilityElement(children: .combine).accessibilityIdentifier("known-" + person.home)
+    }
+}
+
+/// A list that folds to its logos.
+struct Drawer<Rows: View>: View {
+    var title: String
+    var logos: [String?]
+    var id: String
+    var big = false
+    @Binding var open: Bool
+    @ViewBuilder var rows: Rows
+    var body: some View {
+        Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { open.toggle() } } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 7) {
+                    Text(title).font(.rf(big ? 21 : 17, big ? .heavy : .bold)).foregroundColor(big ? Look.cream : Look.lilac); Text("\(logos.count)").font(.rf(17)); Spacer()
+                    IconView(.next, size: 16).rotationEffect(.degrees(open ? 90 : 0))
+                }
+                if !open {
+                    HStack(spacing: 7) { ForEach(Array(logos.prefix(5).enumerated()), id: \.offset) { Logo(named: $0.element, size: 34).opacity(big ? 1 : 0.7) }; if logos.count > 5 { Text("+\(logos.count - 5)").font(.rf(15, .semibold)) } }
+                }
+            }
+            .foregroundColor(Look.lilac).padding(.vertical, 12)
+        }
+        .buttonStyle(RowStyle()).accessibilityElement(children: .combine).accessibilityValue(open ? "Open" : "Folded").accessibilityIdentifier(id)
+        if open { rows }
     }
 }
 
@@ -103,9 +151,10 @@ struct Dots: Shape {
     }
 }
 
-/// All, Your move, Someone said yes.
+/// All, Your move, Connections. The first two count companies, the last one people.
 struct Picks: View {
     var all: [Company]
+    var people: Int
     @EnvironmentObject private var store: Store
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) { row }
@@ -116,7 +165,7 @@ struct Picks: View {
             ForEach(Trail.Pick.allCases, id: \.self) { p in
                 let on = store.pick == p
                 Button { Buzz.turn(); store.pick = p } label: {
-                    HStack(spacing: 5) { Text(p.rawValue).font(.rf(15, .semibold)); Text("\(all.filter(p.takes).count)").font(.rf(15)) }
+                    HStack(spacing: 5) { Text(p.rawValue).font(.rf(15, .semibold)); Text("\(p == .people ? people : all.filter(p.takes).count)").font(.rf(15)) }
                         .foregroundColor(on ? Look.cream : Look.lilac).frame(minHeight: 48).contentShape(Rectangle())
                         .overlay(alignment: .bottom) { if on { Look.gold.frame(height: 3) } }
                 }
@@ -139,7 +188,7 @@ struct CompanyRow: View {
                         Text(company.name).font(.rf(17, .bold)).foregroundColor(Look.cream)
                         if !company.role.isEmpty { Text(company.role).font(.rf(15)).foregroundColor(Look.lilac).lineLimit(2) }
                         if let l = company.interviewLine(now) { say(l) }
-                        if let l = company.line(now, find: store.find, pick: store.pick) { say(l) }
+                        if let l = company.line(now, find: store.find) { say(l) }
                     }
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     if company.number > 0 { Flap(text: String(company.number), size: .number).accessibilityLabel("Interview \(company.number)") }
