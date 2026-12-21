@@ -114,7 +114,7 @@ struct QuestionsTray: View {
             Side(spacing: 8) {
                 ForEach(a.pick, id: \.self) { c in
                     let on = sheet.isPicked(i, c)
-                    Button { Buzz.turn(); sheet.pick(i, c) } label: { HStack(spacing: 6) { if on { IconView(.check, size: 18) }; Text(c) } }
+                    Button { Buzz.turn(); sheet.pick(i, c) } label: { HStack(spacing: 6) { if on { IconView(.check, size: 18) }; Text(c).lineLimit(1).minimumScaleFactor(0.75) } }
                         .buttonStyle(ChoiceStyle(on: on)).accessibilityAddTraits(on ? .isSelected : []).accessibilityLabel(c).accessibilityHint(a.q)
                 }
                 if a.loose {

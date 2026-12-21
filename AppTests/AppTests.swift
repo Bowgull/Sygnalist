@@ -83,7 +83,7 @@ final class Screens: Driver {
         any("pick-mine").tap(); shot("pipeline-your-move")
         any("pick-people").tap(); shot("connections")
         any("agencies").tap(); XCTAssert(any("agency-agnettlebanktalent").waitForExistence(timeout: 5)); shot("connections-agencies")
-        any("find").tap(); any("find").typeText("Marcus"); settle()
+        any("find").tap(); any("find").typeText("Priya"); settle()
         XCTAssert(any("company-tidewhistle").exists, "found by a person's name"); shot("pipeline-find")
     }
     func testCompany() {
