@@ -27,16 +27,26 @@ public struct Today: Equatable, Sendable {
     public var waiting: Int { people.count + after.count + prep.count + followUps.count + toAdd.count + other.count + ready.count + check.count + own.count }
     public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && reading.isEmpty && jobs.isEmpty }
 
+    /// What he has opened himself. Empty is fine: the first of each kind is laid out.
+    public struct Opened: Equatable, Sendable {
+        public var person: String?, adder: String?, job: String?
+        public var adders = false        // the row of logos is open
+        public init() {}
+    }
     /// One row or card of the list.
     public enum Item: Equatable, Identifiable, Sendable {
-        case reading(Making), card(Card), after(Company), landed(Card), sending(Card), making(Making), job(Job)
+        case reading(Making), after(Company), landed(Card), sending(Card), making(Making)
+        case card(Card), folded(Card)       // laid out, or one line that lays it out
+        case adders([Card])                 // companies with people to add, as one row of logos
+        case job(Job), foldedJob(Job)
         public var id: String {
             switch self {
             case .reading(let m), .making(let m): return "making " + m.id
-            case .card(let c), .sending(let c): return "card " + c.id
+            case .card(let c), .folded(let c), .sending(let c): return "card " + c.id
+            case .adders: return "adders"
             case .landed(let c): return "landed " + c.id
             case .after(let c): return "after " + c.key
-            case .job(let j): return "job " + j.id
+            case .job(let j), .foldedJob(let j): return "job " + j.id
             }
         }
     }
@@ -46,20 +56,31 @@ public struct Today: Equatable, Sendable {
         public var count: Int
         public var id: String { title }
     }
+
+    /// Which one of a kind is laid out: the one he opened, and once that is gone the next in line.
+    public static func laidOut(_ ids: [String], opened: String?) -> String? { opened.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first }
+
     /// The whole order of Today under the interview, and the only place it is decided. The screen just draws it.
-    /// - Parameter landed: applications that went out moments ago.
-    public func sections(landed: [Card] = []) -> [Section] {
-        func section(_ title: String, _ items: [Item], waiting: Int? = nil) -> Section { Section(title: title, items: items, count: waiting ?? items.count) }
+    /// - Parameters:
+    ///   - pending: ids of cards counting down. They stay laid out, and so does one that is sending.
+    ///   - landed: applications that went out moments ago.
+    public func sections(opened: Opened = Opened(), pending: Set<String> = [], landed: [Card] = []) -> [Section] {
+        func section(_ title: String, _ items: [Item], _ count: Int? = nil) -> Section { Section(title: title, items: items, count: count ?? items.count) }
+        func isUnread(_ c: Card) -> Bool { if case .unread? = c.talkStep { return true }; return false }
+        func isGoing(_ c: Card) -> Bool { pending.contains(c.id) || c.send?.state != nil }
+        let person = Today.laidOut(people.filter { !isUnread($0) && !isGoing($0) }.map(\.id), opened: opened.person)
+        let adder = Today.laidOut(toAdd.map(\.id), opened: opened.adder), job = Today.laidOut(jobs.map(\.id), opened: opened.job)
+        let add: [Item] = toAdd.count < 2 ? toAdd.map(Item.card) : opened.adders ? toAdd.map { $0.id == adder || isGoing($0) ? .card($0) : .folded($0) } : [.adders(toAdd)]
         return [
-            section("Needs you", reading.map(Item.reading) + people.map(Item.card) + after.map(Item.after)),
+            section("Needs you", reading.map(Item.reading) + people.map { isUnread($0) || isGoing($0) || $0.id == person ? .card($0) : .folded($0) } + after.map(Item.after)),
             section("Prep", prep.map(Item.card)),
-            section("People", (followUps + toAdd).map(Item.card)),
+            section("People", followUps.map(Item.card) + add, followUps.count + toAdd.count),
             section("Also", other.map(Item.card)),
             section("Ready to apply", ready.map(Item.card)),
             section("Resumes to check", check.map(Item.card)),
             section("Yours to send", own.map(Item.card)),
-            section("Working on it", landed.map(Item.landed) + sending.map(Item.sending) + making.map(Item.making), waiting: sending.count + making.count),
-            section("New jobs", jobs.map(Item.job)),
+            section("Working on it", landed.map(Item.landed) + sending.map(Item.sending) + making.map(Item.making), sending.count + making.count),
+            section("New jobs", jobs.map { $0.id == job ? .job($0) : .foldedJob($0) }),
         ].filter { !$0.items.isEmpty }
     }
 }
@@ -127,7 +148,7 @@ extension MacState {
     /// "You applied here 3 days ago", on a new job at a company he is already in with.
     public func past(_ job: Job, now: Date = Date()) -> String? {
         let key = Company.key(job.company)
-        guard let c = companies(at: now).first(where: { $0.key == key }), c.step > 0 else { return nil }
+        guard let c = companies(at: now).first(where: { $0.key == key }), !c.isTalk, c.step > 0 else { return nil }
         return "You applied here" + ((c.row?.sent ?? c.at).map { " " + Words.since($0, now: now) } ?? "")
     }
 
@@ -190,6 +211,7 @@ extension MacState {
             for stage in pipeline.stages.keys { pipeline.stages[stage]!.removeAll { Company.key($0.company) == key } }
             needs.removeAll { $0.companyKey == key }
             preparing.removeAll { Company.key($0.company) == key }
+            folk.removeAll { $0.home == key }
             if let n = next, Company.key(n.company) == key { next = nil }
             return
         }

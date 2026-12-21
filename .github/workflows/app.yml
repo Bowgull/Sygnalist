@@ -41,23 +41,24 @@ jobs:
           xcrun simctl status_bar "$id" override --time 9:41 --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
       - name: Build
+        id: build
         run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build | xcbeautify --renderer github-actions
       - name: Drive the app
         run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -skip-testing:AppTests/Still -resultBundlePath run.xcresult | tee run.log | xcbeautify --renderer github-actions
       - name: Again with Reduce Motion
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -o pipefail
           xcrun simctl spawn "$PHONE" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
           xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Still -resultBundlePath still.xcresult | xcbeautify --renderer github-actions
       - name: Pictures
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           python3 tools/shots.py run.xcresult shots
           python3 tools/shots.py still.xcresult shots
           grep AUDIT run.log > shots/audit.txt || true
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with: { name: screens, path: shots, retention-days: 14 }
 
   ipa:

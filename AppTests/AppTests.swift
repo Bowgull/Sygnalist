@@ -45,7 +45,20 @@ class Driver: XCTestCase {
 }
 
 final class Screens: Driver {
-    func testToday() { open("today"); pages("today", 7) }
+    func testToday() { open("today"); pages("today", 5) }
+    /// One laid out, the rest one line each.
+    func testCalmFeed() {
+        open("today")
+        let row = reach(any("folded-sagelantern")); XCTAssertFalse(any("folded-tidewhistle").exists, "the top one is laid out")
+        row.tap(); gone(any("folded-sagelantern"), "the one he tapped is laid out now"); XCTAssert(any("folded-tidewhistle").exists, "and the other folded")
+        shot("today-another-open")
+        reach(any("adders")).tap(); gone(any("adders"), "the logos open"); XCTAssert(any("folded-pebblewick").exists); reach(any("folded-marrowmint")); shot("today-people-to-add")
+        reach(any("folded-job-ddd6cab933")).tap(); gone(any("folded-job-ddd6cab933"), "that job is laid out"); XCTAssert(any("folded-job-21dd55ff53").exists); shot("today-another-job")
+    }
+    func testTalking() {
+        open("today"); tab("Pipeline").tap(); settle(); XCTAssert(text("Talking").exists)
+        company("velvetpine"); XCTAssert(text("Their move.").exists); XCTAssert(text("No application yet").exists); shot("company-talking")
+    }
     func testInterviewDay() { open("day"); XCTAssert(text("Join").exists); shot("today-interview-day") }
     func testClear() { open("clear"); XCTAssert(text("You're clear.").exists); shot("today-clear") }
     func testPipeline() {
@@ -113,8 +126,8 @@ final class Taps: Driver {
     func testSkip() {
         open("today"); let skip = any("skip-21dd55ff53")
         reach(skip).doubleTap(); gone(skip, "gone after one tap"); XCTAssertFalse(text("wasn't sent").exists)
-        reach(any("make-1d269f31bf")).tap(); gone(any("make-1d269f31bf"), "it moves to what the Mac is working on")
-        reach(text("Quillfox"), up: true); shot("taps-making")
+        reach(any("folded-job-ddd6cab933")).tap(); reach(any("make-ddd6cab933")).tap(); gone(any("make-ddd6cab933"), "it moves to what the Mac is working on")
+        reach(text("Beaconberry"), up: true); shot("taps-making")
     }
     /// Offline, tapped, killed, opened again with the Mac back: the tap goes.
     func testKilledOffline() {

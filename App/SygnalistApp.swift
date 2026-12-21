@@ -43,14 +43,16 @@ struct Root: View {
 
 /// Left the app with a tap still in its ten seconds: iOS gives it a little longer to send. If that isn't enough it goes next time.
 @MainActor enum Finish {
+    #if os(iOS)
+    private static var id = UIBackgroundTaskIdentifier.invalid
+    private static func end() { if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid } }
+    #endif
     static func run(_ store: Store) {
         #if os(iOS)
-        guard !store.waiting.isEmpty else { return }
-        var id = UIBackgroundTaskIdentifier.invalid
-        let end = { UIApplication.shared.endBackgroundTask(id); id = .invalid }
-        id = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
+        guard !store.waiting.isEmpty, id == .invalid else { return }
+        id = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { end() } }
         store.poke()
-        Task { for _ in 0..<100 where !store.waiting.isEmpty { try? await Task.sleep(nanoseconds: 200_000_000) }; if id != .invalid { end() } }
+        Task { for _ in 0..<100 where !store.waiting.isEmpty { try? await Task.sleep(nanoseconds: 200_000_000) }; end() }
         #endif
     }
 }

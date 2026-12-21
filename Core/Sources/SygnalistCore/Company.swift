@@ -17,6 +17,7 @@ public struct Company: Equatable, Identifiable, Sendable {
     public var logo: String?
     public var at: Date?                 // the last thing that moved
     public var stage: String             // "" when it is not in the pipeline yet
+    public var isTalk = false            // no application, but someone there is talking to him
     public var row: PipelineRow?
     public var needs: [Card]
     public var folk: [Folk]
@@ -54,9 +55,10 @@ public struct Company: Equatable, Identifiable, Sendable {
         }
     }
 
-    /// Applied two weeks ago or more, and nothing since from anyone.
+    /// Two weeks of nothing: applied and nobody there answered, or a talk that stopped. A talk with no day on record is old.
     public func isQuiet(_ time: Date) -> Bool {
-        stage == "applied" && Words.days(from: at ?? time, to: time) >= 14 && needs.isEmpty && inside.isEmpty
+        if isTalk { return needs.isEmpty && making == nil && at.map { Words.days(from: $0, to: time) >= 14 } != false }
+        return stage == "applied" && Words.days(from: at ?? time, to: time) >= 14 && needs.isEmpty && inside.isEmpty
     }
     /// Something here is on him.
     public var isHisMove: Bool { needs.contains { !$0.isSending } || now == .how || now == .open }
@@ -84,6 +86,18 @@ extension MacState {
                 out.append(c)
             }
         }
+        // A conversation makes a company too: someone there said yes, was written to, wrote, or asked to connect.
+        func talk(_ key: String, _ name: String, _ logo: String?) {
+            guard !key.isEmpty, place[key] == nil else { return }
+            place[key] = out.count
+            var c = company(key, name, time)
+            c.isTalk = true; c.role = "No application yet"; c.logo = logo
+            c.at = (c.folk.compactMap { $0.answered ?? $0.back ?? $0.wrote ?? $0.yes } + c.needs.compactMap { $0.at.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 / 1000) : nil } }).max()
+            out.append(c)
+        }
+        for p in folk where p.state != .asked { talk(p.home, p.company, p.logo) }
+        for c in needs where c.isFromAPerson { talk(c.companyKey, c.companyName, c.logo) }
+        for m in preparing where m.read == true { talk(Company.key(m.company), m.company, m.logo) }
         return out
     }
 
@@ -130,11 +144,12 @@ public struct Trail: Equatable, Sendable {
     /// Every company on one trail, the closest to a job at the top.
     public init(_ all: [Company], now: Date) {
         let moving = all.filter { !$0.isQuiet(now) }
-        func leg(_ title: String, _ stages: [String], lit: Bool) -> Leg {
-            Leg(title: title, lit: lit, companies: moving.enumerated().filter { stages.contains($0.element.stage) }
+        func leg(_ title: String, _ stages: [String], lit: Bool, talk: Bool = false) -> Leg {
+            Leg(title: title, lit: lit, companies: moving.enumerated().filter { talk ? $0.element.isTalk : stages.contains($0.element.stage) }
                 .sorted { ($0.element.at ?? .distantPast, $1.offset) > ($1.element.at ?? .distantPast, $0.offset) }.map(\.element))
         }
         legs = [leg("Offer", ["offer"], lit: true), leg("Interview", ["booked", "interview"], lit: true),
+                leg("Talking", [], lit: true, talk: true),
                 leg("Getting ready", ["readyForYou", "gettingReady"], lit: true), leg("Applied", ["applied", "confirmed"], lit: false)]
             .filter { !$0.companies.isEmpty }
         quiet = all.filter { $0.isQuiet(now) }

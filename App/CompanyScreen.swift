@@ -18,7 +18,7 @@ struct CompanyPage: View {
                 if c.now == .soon, let at = c.current?.at, Words.days(from: now, to: at) == 0 { kit; asks } else { asks; kit }
                 earlier
             } else if c.needs.isEmpty, c.making == nil {
-                calm(c.step > 0 && !c.stage.isEmpty ? "Their move. " + (c.stage == "offer" ? "Offer" : c.stage == "confirmed" ? "Confirmed" : "Applied") + (c.at.map { " " + Words.since($0, now: now) + "." } ?? ".") : "Nothing to do here right now.")
+                calm(c.step > 0 && !c.stage.isEmpty ? "Their move. " + (c.stage == "offer" ? "Offer" : c.stage == "confirmed" ? "Confirmed" : "Applied") + (c.at.map { " " + Words.since($0, now: now) + "." } ?? ".") : c.isTalk ? "Their move." : "Nothing to do here right now.")
             } else { asks }
             if !c.folk.isEmpty {
                 Heading("People here")

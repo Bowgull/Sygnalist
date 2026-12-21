@@ -243,6 +243,7 @@ public struct Folk: Decodable, Equatable, Identifiable, Sendable {
     public var name: String
     public var title: String?
     public var home: String
+    public var company: String
     public var state: Step
     public var logo: String?
     public var asked: Date?, yes: Date?, wrote: Date?, answered: Date?, back: Date?
@@ -254,6 +255,7 @@ public struct Folk: Decodable, Equatable, Identifiable, Sendable {
         let c = try decoder.container(keyedBy: Key.self)
         name = try c.decode(String.self, forKey: .name)
         home = try c.soft(String.self, .home).nonEmpty ?? Company.key(c.decode(String.self, forKey: .co))
+        company = c.soft(String.self, .co).nonEmpty ?? home
         id = c.soft(String.self, .id) ?? name + home
         title = c.soft(String.self, .title).nonEmpty
         state = c.soft(Step.self, .state) ?? .asked

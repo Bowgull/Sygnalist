@@ -91,14 +91,14 @@ func order() {
     same(Set(t.people.map(\.word)), ["reply", "accepted", "invite"], "a real person first")
     same(t.after.map(\.name), ["Copperwren"], "how did it go")
     same(t.followUps.map(\.title), ["Tidewhistle"], "follow-ups")
-    same(t.toAdd.map(\.title), ["Emberlark"], "people to add")
+    same(t.toAdd.map(\.title), ["Emberlark", "Pebblewick", "Marrowmint"], "people to add")
     same(t.jobs.map(\.company), ["Junipery", "Quillfox", "Beaconberry", "Rookstead"], "new jobs stay newest first")
     // However the Mac mixes them, a company's page keeps the same order.
     let mixed = state(edited("today") { o in
         o["needs"] = (o["needs"] as! [[String: Any]]).reversed().map { var c = $0; c["home"] = "tidewhistle"; return c } + [["id": "p", "title": "x", "kind": "prep", "home": "tidewhistle"]]
     })!
     let kinds = mixed.company("tidewhistle", at: mixed.at)!.needs.map(\.word)
-    same(Array(kinds.dropFirst()), ["invite", "accepted", "reply", "prep", "followup", "people", "resume", "resume", "resume", "resume", "resume"], "person, prep, follow-up, people, resumes")
+    same(Array(kinds.dropFirst()), ["invite", "accepted", "accepted", "reply", "prep", "followup", "people", "people", "people", "resume", "resume", "resume", "resume", "resume"], "person, prep, follow-up, people, resumes")
 
     // A no is never shown. Not as a company, a search hit, a count, a card's page or a line in a story.
     let no = state(edited("today") { o in
@@ -128,10 +128,77 @@ func order() {
 func groups() {
     let t = state(fixture("today"))!.today(now: state(fixture("today"))!.at)
     same(t.sections().map(\.title), ["Needs you", "People", "Ready to apply", "Resumes to check", "Yours to send", "Working on it", "New jobs"], "the groups, in order")
-    let all = t.sections().flatMap(\.items); same(Set(all.map(\.id)).count, all.count, "nothing is in two groups")
+    var opened = Today.Opened(); opened.adders = true
+    let all = t.sections(opened: opened).flatMap(\.items); same(Set(all.map(\.id)).count, all.count, "nothing is in two groups")
     same(all.count, t.waiting + t.reading.count + t.sending.count + t.making.count + t.jobs.count, "and nothing is left out")
     same(Today().sections().count, 0, "an empty day has none")
     let landed = Today().sections(landed: t.sending); same([landed.count, landed[0].count, landed[0].items.count], [1, 0, 1], "one that just went shows, and isn't counted as work")
+}
+
+/// One card of a kind is laid out, the rest are one line each.
+func calm() {
+    let s = state(fixture("today"))!, t = s.today(now: s.at)
+    func ids(_ t: Today, _ title: String, _ o: Today.Opened = .init(), pending: Set<String> = []) -> (laid: [String], folded: [String]) {
+        var laid: [String] = [], folded: [String] = []
+        for i in t.sections(opened: o, pending: pending).first(where: { $0.title == title })?.items ?? [] {
+            switch i {
+            case .card(let c): laid.append(c.companyKey)
+            case .folded(let c): folded.append(c.companyKey)
+            case .job(let j): laid.append(Company.key(j.company))
+            case .foldedJob(let j): folded.append(Company.key(j.company))
+            default: break
+            }
+        }
+        return (laid, folded)
+    }
+    func id(_ home: String) -> String { t.people.first { $0.companyKey == home }!.id }
+    same(ids(t, "Needs you").laid, ["tidewhistle", "kitepaper"], "the top talk is laid out, and an unread row is its own thing")
+    same(ids(t, "Needs you").folded, ["lanternfishlabs", "sagelantern", "brambleby"], "the others are one line")
+    var o = Today.Opened(); o.person = id("sagelantern")
+    same(ids(t, "Needs you", o).laid, ["sagelantern", "kitepaper"], "a tap lays that one out and folds the other")
+    let after = s.applying([Tap.putAway(s.needs.first { $0.id == o.person }!, .done, at: s.at - 60)], now: s.at).today(now: s.at)
+    same(ids(after, "Needs you", o).laid, ["tidewhistle", "kitepaper"], "when it is gone the next takes its place")
+    same(ids(t, "Needs you", pending: [id("tidewhistle")]).laid, ["tidewhistle", "lanternfishlabs", "kitepaper"], "one counting down stays laid out, and the next opens")
+    let sending = s.applying([Tap.approve(s.needs.first { $0.id == id("tidewhistle") }!, at: s.at - 60)!], now: s.at).today(now: s.at)
+    same(ids(sending, "Needs you").laid, ["tidewhistle", "lanternfishlabs", "kitepaper"], "and so does one that is sending")
+    same(t.people.filter { $0.talkStep != .unread(why: nil) }.map(\.foldedLine), ["Hi! Yes it is. You are meeting Marcus next. Is video okay?", "Said yes. Hello is ready", "Said yes. Hello is ready", "Client Success Lead at Brambleby"], "the one line")
+
+    let people = t.sections().first { $0.title == "People" }!
+    same(people.count, 4, "every one is counted"); same(people.items.count, 2, "but companies to add from are one row of logos")
+    if case .adders(let l)? = people.items.last { same(l.count, 3, "all three in it") } else { check(false, "the logos come last") }
+    o.adders = true
+    same(ids(t, "People", o).laid, ["tidewhistle", "emberlark"], "opened: the first is laid out"); same(ids(t, "People", o).folded, ["pebblewick", "marrowmint"], "the rest are rows")
+    o.adder = "people0004"; same(ids(t, "People", o).laid, ["tidewhistle", "marrowmint"], "and a tap moves it")
+    var one = t; one.toAdd = [t.toAdd[0]]; same(ids(one, "People").laid, ["tidewhistle", "emberlark"], "one company needs no logos")
+    same(t.toAdd[0].foldedLine, "Silas Merrowby, Junie Parkhurst", "who is there")
+
+    same(ids(t, "New jobs").laid, ["junipery"], "the first job is laid out"); same(ids(t, "New jobs").folded.count, 3, "the rest are rows")
+    o.job = t.jobs[2].id; same(ids(t, "New jobs", o).laid, ["beaconberry"], "a tap opens that one"); same(ids(t, "New jobs", o).folded, ["junipery", "quillfox", "rookstead"], "in the same order")
+    same([Today.laidOut([], opened: "x"), Today.laidOut(["a", "b"], opened: nil), Today.laidOut(["a", "b"], opened: "b"), Today.laidOut(["a", "b"], opened: "gone")], [nil, "a", "b", "a"], "the rule by itself")
+}
+
+/// People who talk to him where he never applied.
+func talking() {
+    let s = state(fixture("today"))!, all = s.companies(at: s.at), t = Trail(all, now: s.at)
+    same(t.legs.first { $0.title == "Talking" }?.companies.map(\.key), ["sagelantern", "velvetpine"], "newest first")
+    check(t.quiet.contains { $0.key == "thimblewood" }, "two weeks of nothing is quiet")
+    let velvet = s.company("velvetpine", at: s.at)!
+    check(velvet.isTalk && velvet.stage.isEmpty && !velvet.isHisMove, "no application, nothing on him"); same(velvet.role, "No application yet", "and it says so")
+    check(!velvet.story(s.at).contains { $0.text == "You applied" }, "it never says he applied")
+    check(!all.contains { c in c.isTalk && c.folk.allSatisfy { $0.state == .asked } && c.needs.isEmpty }, "asking someone isn't a talk")
+    check(all.filter(\.isTalk).allSatisfy { $0.number == 0 }, "no interviews there")
+    same(all.first { $0.key == "lanternfishlabs" }?.stage, "confirmed", "one he applied to stays where it was")
+    func only(_ kind: String, at: Double? = nil) -> MacState {
+        state(edited("messages") { o in
+            var c = (o["needs"] as! [[String: Any]])[0]; c["kind"] = kind; c["home"] = "newplace"; c["coName"] = "New Place"; c["at"] = at
+            o["needs"] = [c]; o["folk"] = [Any](); o["preparing"] = [Any](); o["pipeline"] = ["stages": [String: Any](), "counts": [String: Any]()] })!
+    }
+    for k in ["reply", "accepted", "invite"] { let s = only(k); same(Trail(s.companies(at: s.at), now: s.at).legs.map(\.title), ["Talking"], "\(k) makes a company") }
+    for k in ["people", "resume", "followup"] { let s = only(k); same(s.companies(at: s.at).count, 0, "\(k) doesn't") }
+    let o = only("reply"), reading = o.applying([Tap.open(o.needs[0])!])
+    same(reading.companies(at: o.at).count, 1, "it stays while the Mac reads"); check(!reading.companies(at: o.at)[0].isQuiet(o.at), "and isn't quiet")
+    let job = state(edited("today") { o in var f = o["fresh"] as! [[String: Any]]; f[0]["company"] = "Velvetpine"; o["fresh"] = f })!
+    same(job.past(job.fresh[0], now: job.at), nil, "a job there doesn't say he applied")
 }
 
 /// Someone messaged him: unread, being read, ready with an answer, or not readable with the reason.
@@ -210,8 +277,8 @@ func resumes() {
 
 func trail() {
     let s = state(fixture("today"))!, now = s.at, all = s.companies(at: now), t = Trail(all, now: now)
-    same(t.legs.map(\.title), ["Interview", "Getting ready", "Applied"], "closest to a job first, empty legs left out")
-    same(t.legs.map(\.lit), [true, true, false], "lit when it is moving")
+    same(t.legs.map(\.title), ["Interview", "Talking", "Getting ready", "Applied"], "closest to a job first, empty legs left out")
+    same(t.legs.map(\.lit), [true, true, true, false], "lit when it is moving")
     check(!t.quiet.isEmpty && t.quiet.allSatisfy { Words.days(from: $0.at!, to: now) >= 14 }, "two weeks of nothing is quiet")
     same(t.legs.flatMap(\.companies).count + t.quiet.count, all.count, "every company is in one place")
     same(Set(all.map(\.key)).count, all.count, "once")
@@ -221,7 +288,7 @@ func trail() {
     same(all.first { $0.key == "fernhollow" }!.line(now, find: "gus"), CompanyLine(text: "Gus Whitlow. Asked 4 days ago", tone: .person), "and says who")
     same(all.first { $0.key == "tidewhistle" }!.line(now), CompanyLine(text: "Answer Priya, 1 more to do", tone: .his), "what is on him")
     same(all.first { $0.key == "copperwren" }!.interviewLine(now)?.text, "How did it go?", "interview line")
-    same(Set(all.filter(Trail.Pick.inside.takes).map(\.key)), ["tidewhistle", "lanternfishlabs", "mosswick"], "someone said yes")
+    same(Set(all.filter(Trail.Pick.inside.takes).map(\.key)), ["tidewhistle", "lanternfishlabs", "mosswick", "velvetpine", "thimblewood", "sagelantern"], "someone said yes")
     let story = all.first { $0.key == "tidewhistle" }!.story(now)
     same(story.map(\.at), story.map(\.at).sorted(by: >), "newest first")
     check(!story.contains { $0.text == "Priya wrote back" }, "her message is on the card, not twice")

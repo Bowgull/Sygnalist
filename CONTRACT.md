@@ -16,9 +16,9 @@ JSON, not trimmed (`state` alone is the widget's, 16 KB at most, and has no peop
 | `fresh[]` *always* | new jobs, newest posting first: `id`, `company`, `role`, `pay`, `where`, `posted`, `how`, `why`, `url`, `logo`, `source` |
 | `pipeline` *always* | `counts{}` and `stages{}` of rows. `toApply` holds bare ids, not rows |
 | `next` | the next interview: `company`, `role`, `at`, `joinUrl`, `who`, `about`, `stories[]`, `ask[]` |
-| `folk[]` | people he asked or knows: `id`, `name`, `title`, `co`, `home`, `state` (asked, yes, wrote, back), `logo`, days `asked` `yes` `wrote` `back` `answered`, words `text` `reply` `answer` |
+| `folk[]` | people he asked or knows: `id`, `name`, `title`, `co`, `home`, `state` (asked, yes, wrote, back), `logo`, days `asked` `yes` `wrote` `back` `answered`, words `text` `reply` `answer`. Companies that said no or were dropped are already left out. Anyone past `asked` at a company with no application makes it a company of its own, "Talking" on the pipeline |
 | `mail[]` | emails from a company: `co`, `at`, `from`, `text` |
-| `preparing[]` | what the Mac is making: `id`, `title`, `kind`, `status` (queued, preparing, failed), `started`, `typical`, `error`, `logo` |
+| `preparing[]` | what the Mac is making: `id`, `title`, `kind`, `status` (queued, preparing, failed), `started`, `typical`, `error`, `logo`, `read` (a new message he tapped) |
 | `talks{}` | by company key: rows of `who` (you, claude), `text`, `at`, `on`, `failed`, `say` |
 | `scan` | `status`, `step`, `steps[]`, `of`, `found`, `started`, `finished`, `typical`, `stopping`, `error` |
 | `linkedin` | `note` when paused, `wait` when pacing |

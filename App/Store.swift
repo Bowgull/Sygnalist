@@ -22,6 +22,7 @@ enum Tray: Identifiable, Equatable {
     @Published var path: [String] = []
     @Published var tab = 0
     @Published var tray: Tray?
+    @Published var opened = Today.Opened()
     @Published var open: (id: String, group: ResumeGroup)?
     @Published var pick = Trail.Pick.all
     @Published var find = ""
@@ -38,7 +39,7 @@ enum Tray: Identifiable, Equatable {
     private var cache: [String: Image] = [:]
     /// Made-up data stands still in time, so its days always read the same.
     private let frozen: Bool
-    private let opened = Date()
+    private let launched = Date()
 
     init(mac: Mac?, folder: URL, pictures: URL?, frozen: Bool = false) {
         self.mac = mac; self.frozen = frozen; self.pictures = pictures
@@ -55,7 +56,7 @@ enum Tray: Identifiable, Equatable {
         raw = state; shown = state
     }
 
-    var now: Date { frozen ? (raw?.at ?? opened) + Date().timeIntervalSince(opened) : Date() }
+    var now: Date { frozen ? (raw?.at ?? launched) + Date().timeIntervalSince(launched) : Date() }
     var hasAddress: Bool { mac != nil }
 
     func use(_ mac: Mac) { self.mac = mac; load(); poke() }
@@ -134,6 +135,11 @@ enum Tray: Identifiable, Equatable {
     }
     /// The one he can still take back, about this card or company.
     func pending(_ id: String) -> Tap? { waiting.first { ($0.about == id || $0.about == nil && $0.company == id) && !$0.tried && $0.due > Date() } }
+
+    /// Everything counting down.
+    var counting: Set<String> { Set(waiting.filter { !$0.tried && $0.due > Date() }.compactMap(\.about)) }
+    /// Lays one out, and the one before folds.
+    func lay(_ change: (inout Today.Opened) -> Void) { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { change(&opened) } }
 
     /// Sends what waits. One runner, woken by every tap.
     func poke() { wake += 1; if !pumping { pumping = true; Task { await pump() } } }

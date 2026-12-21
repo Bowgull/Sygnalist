@@ -14,11 +14,12 @@ struct TodayList: View {
                 if t.isInterviewDay { Board(at: n.at).frame(maxWidth: .infinity).padding(.bottom, 10) }
                 NextUp(interview: n, isToday: t.isInterviewDay)
             }
-            ForEach(t.sections(landed: store.landed)) { s in
+            ForEach(t.sections(opened: store.opened, pending: store.counting, landed: store.landed)) { s in
                 Heading(s.title, s.count > 0 ? s.count : nil)
                 ForEach(s.items) { i in
                     row(i)
-                    if i != s.items.last { if isSlim(i) { Color.clear.frame(height: 8) } else { Gap() } }
+                    // Rows sit close together. A laid-out card gets a line on both sides.
+                    if let n = s.items.firstIndex(of: i).map({ $0 + 1 }), n < s.items.count { if isSlim(i), isSlim(s.items[n]) { Color.clear.frame(height: 8) } else { Gap() } }
                 }
             }
         }
@@ -29,6 +30,13 @@ struct TodayList: View {
         switch item {
         case .reading(let m): ReadingRow(making: m)
         case .card(let c): CardView(card: c)
+        case .folded(let c):
+            FoldedRow(id: c.companyKey, logo: c.logo, title: c.kind == .people ? c.companyName : c.who ?? c.title, line: c.foldedLine) {
+                store.lay { if c.kind == .people { $0.adder = c.id } else { $0.person = c.id } }
+            }
+        case .adders(let l): AddersRow(cards: l)
+        case .foldedJob(let j):
+            FoldedRow(id: "job-" + j.id, logo: j.logo, title: j.role ?? j.company, line: [j.company, j.pay?.isEmpty == false ? Words.pay(j.pay) : nil].compactMap { $0 }.joined(separator: ", ")) { store.lay { $0.job = j.id } }
         case .after(let c): HowDidItGo(company: c)
         case .landed(let c): Button { store.path.append(c.companyKey) } label: { WorkRow(logo: c.logo, title: c.title, line: c.role ?? "", tag: .sent) }.buttonStyle(RowStyle())
         case .sending(let c): SendingRow(card: c)
@@ -36,13 +44,58 @@ struct TodayList: View {
         case .job(let j): Notice(job: j).transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
         }
     }
-    /// Rows sit close together. Cards get a line between them.
     private func isSlim(_ item: Today.Item) -> Bool {
         switch item {
         case .card(let c): if case .unread? = c.talkStep { return true }; return c.kind == .resume
         case .after: return false
         default: return true
         }
+    }
+}
+
+/// One line that lays its card out.
+struct FoldedRow: View {
+    var id: String
+    var logo: String?
+    var title: String
+    var line: String
+    var tap: () -> Void
+    var body: some View {
+        Button(action: tap) {
+            Sheet(padding: 10) {
+                HStack(spacing: 10) {
+                    Logo(named: logo)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(title).font(.rf(17, .bold))
+                        if !line.isEmpty { Text(line).font(.rf(15)).foregroundColor(Look.brown).lineLimit(1) }
+                    }
+                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    IconView(.next, size: 16).foregroundColor(Look.brown)
+                }
+                .frame(minHeight: 44)
+            }
+        }
+        .buttonStyle(RowStyle()).accessibilityElement(children: .combine).accessibilityIdentifier("folded-" + id)
+    }
+}
+
+/// Every company with people to add, as one row of logos.
+struct AddersRow: View {
+    var cards: [Card]
+    @EnvironmentObject private var store: Store
+    var body: some View {
+        Button { store.lay { $0.adders = true } } label: {
+            Sheet(padding: 10) {
+                HStack(spacing: 6) {
+                    ForEach(cards.prefix(6)) { Logo(named: $0.logo, size: 34) }
+                    if cards.count > 6 { Text("+\(cards.count - 6)").font(.rf(16, .bold)).padding(.leading, 4) }
+                    Spacer(minLength: 0)
+                    IconView(.next, size: 16).foregroundColor(Look.brown)
+                }
+                .frame(minHeight: 44)
+            }
+        }
+        .buttonStyle(RowStyle()).accessibilityElement(children: .ignore).accessibilityLabel("\(cards.count) companies with people to add").accessibilityAddTraits(.isButton).accessibilityIdentifier("adders")
     }
 }
 

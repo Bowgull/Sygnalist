@@ -59,6 +59,22 @@
    "home": "lanternfishlabs"
   },
   {
+   "id": "8935f0f388",
+   "title": "Lottie Fernsby, Sagelantern",
+   "line": "Said yes. Send a hello?",
+   "kind": "accepted",
+   "url": "https://www.linkedin.com/in/made-up-lottie/",
+   "company": "Sagelantern",
+   "logo": "/jobs/logo/sagelantern.png?v=1",
+   "draft": "Hey Lottie, thanks for the add! Are you hiring for the customer team this year?",
+   "to": "Lottie",
+   "via": "linkedin",
+   "co": "sagelantern",
+   "who": "Lottie Fernsby",
+   "coName": "Sagelantern",
+   "home": "sagelantern"
+  },
+  {
    "id": "e9ff733279",
    "title": "Desmond Pikeley, Brambleby",
    "line": "Client Success Lead at Brambleby",
@@ -478,6 +494,41 @@
    "id": "543b3a39a9",
    "home": "pebblewick",
    "logo": "/jobs/logo/pebblewick.png?v=1"
+  },
+  {
+   "name": "Bettina Marlow",
+   "title": "Head of Partnerships",
+   "co": "Velvetpine",
+   "state": "wrote",
+   "asked": 1906658700000,
+   "yes": 1906917900000,
+   "wrote": 1907004300000,
+   "text": "Hey Bettina, thanks for the add! How is the spring launch going?",
+   "id": "81565b81e0",
+   "home": "velvetpine",
+   "logo": "/jobs/logo/velvetpine.png?v=1"
+  },
+  {
+   "name": "Corwin Ashgrove",
+   "title": "People Lead",
+   "co": "Thimblewood",
+   "state": "yes",
+   "asked": 1903980300000,
+   "yes": 1904585100000,
+   "id": "34cc12ee00",
+   "home": "thimblewood",
+   "logo": "/jobs/logo/thimblewood.png?v=1"
+  },
+  {
+   "name": "Lottie Fernsby",
+   "title": "Recruiter",
+   "co": "Sagelantern",
+   "state": "yes",
+   "asked": 1907090700000,
+   "yes": 1907401740000,
+   "id": "e854dbfbf4",
+   "home": "sagelantern",
+   "logo": "/jobs/logo/sagelantern.png?v=1"
   }
  ],
  "mail": [

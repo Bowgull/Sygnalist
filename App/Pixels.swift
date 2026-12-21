@@ -52,7 +52,7 @@ enum Art {
         var g = Array(repeating: Array(repeating: UInt32?.none, count: 12), count: 12)
         func disc(_ cx: Double, _ cy: Double, _ r: Double) -> Shape { { x, y in hypot(x - cx, y - cy) <= r } }
         func put(_ x: Int, _ y: Int, _ c: UInt32) { if (0..<12).contains(x), (0..<12).contains(y) { g[y][x] = c } }
-        func blob(_ f: Shape, _ b: UInt32, _ h: UInt32, _ s: UInt32) {
+        func blob(_ f: @escaping Shape, _ b: UInt32, _ h: UInt32, _ s: UInt32) {
             let on = { (x: Int, y: Int) in (0..<12).contains(x) && (0..<12).contains(y) && f(Double(x) + 0.5, Double(y) + 0.5) }
             for y in 0..<12 { for x in 0..<12 where on(x, y) { put(x, y, !on(x, y - 1) ? h : !on(x, y + 1) ? s : b) } }
         }

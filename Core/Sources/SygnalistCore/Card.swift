@@ -137,6 +137,11 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
         if draft?.trimmed != nil { return .approve }
         return unread == true ? .unread(why: note) : .write
     }
+    /// Its one line, when another card is laid out: their words, or why it is here.
+    public var foldedLine: String {
+        if kind == .people { return (people ?? []).filter { $0.state != "no" }.map(\.name).joined(separator: ", ") }
+        return wrote.nonEmpty ?? (kind == .accepted ? "Said yes. Hello is ready" : line.nonEmpty ?? "Wants to connect")
+    }
     /// "New message, 4 min ago"
     public func newMessage(_ now: Date) -> String {
         "New message" + (at.flatMap { $0 > 0 ? ", " + Words.minutes(Date(timeIntervalSince1970: $0 / 1000), now: now) : nil } ?? "")
