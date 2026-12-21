@@ -323,13 +323,20 @@ struct ResumeCard: View {
     }
 }
 
-/// The resume, their questions, then the one key that sends it.
+/// Their questions as one key, the resume, then the one key that sends it.
 struct ApplyBody: View {
     var card: Card
     @EnvironmentObject private var store: Store
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let word = card.questionsWord, !card.isSending {
+                Group {
+                    if card.ok?.answers == true { Button(action: ask) { slot(word) }.buttonStyle(RowStyle()) }
+                    else { Button(action: ask) { HStack(spacing: 8) { IconView(.pen); Text(word) } }.buttonStyle(KeyStyle(kind: .leaf, wide: true)) }
+                }
+                .accessibilityIdentifier("questions").padding(.bottom, 12)
+            }
             small("Resume")
             if let pdf = card.pdf {
                 Button { Buzz.key(); store.tray = .paper(pdf, title: card.title) } label: { slot("Read the resume") }.buttonStyle(RowStyle())
@@ -348,38 +355,12 @@ struct ApplyBody: View {
                 small("They want, you don't have").padding(.top, 10)
                 ForEach(gaps, id: \.self) { Text($0).font(.rf(15, .semibold)).foregroundColor(Look.rust) }
             }
-            if let answers = card.answers, !answers.isEmpty {
-                small("Their questions").padding(.top, 10)
-                ForEach(Array(answers.enumerated()), id: \.offset) { i, a in answer(i, a) }
-                if card.ok?.answers == true { yes("Answers approved") } else {
-                    Button { store.tap(.okAnswers(card)) } label: { HStack(spacing: 8) { IconView(.check); Text("Approve all answers") } }
-                        .buttonStyle(KeyStyle(kind: .leaf, wide: true)).disabled(Tap.okAnswers(card) == nil).padding(.top, 10)
-                }
-            }
             foot
             OutLink(url: card.url) { slot("Open the posting") }.padding(.top, 12)
         }
     }
 
-    private func answer(_ i: Int, _ a: Card.Answer) -> some View {
-        VStack(spacing: 0) {
-            Side(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(a.q).font(.rf(15)).foregroundColor(Look.brown)
-                    if let text = a.a, !text.isEmpty { Text(text).font(.rf(17, .bold)) } else { Text("Needs your answer").font(.rf(17, .bold)).foregroundColor(Look.rust) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-                if !card.isSending {
-                    if card.account == true, card.ok?.answers == true { CopyKey(text: a.a ?? "") } else {
-                        Button { store.tray = .answer(card: card.id, i) } label: { HStack(spacing: 6) { IconView(.pen); Text("Change").fixedSize() } }
-                            .buttonStyle(KeyStyle(kind: .no)).accessibilityLabel("Change the answer to: \(a.q)")
-                    }
-                }
-            }
-            .padding(.vertical, 8)
-            Rectangle().fill(Color(hex: 0xE2CFA6)).frame(height: 2)
-        }
-    }
+    private func ask() { Buzz.key(); store.tray = .questions(card: card.id) }
 
     @ViewBuilder private var foot: some View {
         switch card.applyStep {
@@ -431,20 +412,6 @@ struct ApplyBody: View {
     private func slot(_ text: String) -> some View {
         HStack { Text(text); Spacer(); IconView(.next, size: 16) }.font(.rf(15, .semibold)).foregroundColor(Look.brown)
             .padding(.horizontal, 10).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 10).fill(Look.peek))
-    }
-}
-
-struct CopyKey: View {
-    var text: String
-    @State private var copied = false
-    var body: some View {
-        Button {
-            #if os(iOS)
-            UIPasteboard.general.string = text
-            #endif
-            Buzz.key(); copied = true
-            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); copied = false }
-        } label: { Text(copied ? "Copied" : "Copy").fixedSize() }.buttonStyle(KeyStyle(kind: .no)).accessibilityLabel("Copy the answer")
     }
 }
 

@@ -13,12 +13,13 @@ JSON, not trimmed (`state` alone is the widget's, 16 KB at most, and has no peop
 |---|---|
 | `at` *always* | when the Mac answered |
 | `needs[]` *always* | cards that wait on him, in the Mac's order inside each kind |
-| `fresh[]` *always* | new jobs, newest posting first: `id`, `company`, `role`, `pay`, `where`, `posted`, `how`, `why`, `url`, `logo`, `source` |
+| `fresh[]` *always* | new jobs, in the order to show them (the Mac sorts, the phone never does): `id`, `company`, `role`, `pay`, `where`, `posted`, `how`, `why`, `url`, `logo`, `source`, `agency` |
 | `pipeline` *always* | `counts{}` and `stages{}` of rows. `toApply` holds bare ids, not rows |
 | `next` | the next interview: `company`, `role`, `at`, `joinUrl`, `who`, `about`, `stories[]`, `ask[]` |
 | `folk[]` | people he asked or knows: `id`, `name`, `title`, `co`, `home`, `state` (asked, yes, wrote, back), `logo`, days `asked` `yes` `wrote` `back` `answered`, words `text` `reply` `answer`. Companies that said no or were dropped are already left out. Anyone past `asked` at a company with no application makes it a company of its own, "Talking" on the pipeline |
+| `agencies[]` | who finds him jobs, last spoke first: `k` ("ag" and a key), `name`, `logo`, `signed`, `at`, `folk[]` of `name` `title` `at`, `jobs[]` of `k` `name` `role` `logo` `at`, `story[]` of `at` `t` `them` |
 | `mail[]` | emails from a company: `co`, `at`, `from`, `text` |
-| `preparing[]` | what the Mac is making: `id`, `title`, `kind`, `status` (queued, preparing, failed), `started`, `typical`, `error`, `logo`, `read` (a new message he tapped) |
+| `preparing[]` | what the Mac is making: `id`, `title`, `kind`, `status` (queued, preparing, failed), `started`, `typical`, `error`, `logo`, `read` (a new message he tapped), `anyway` (failed because a must-have rules him out: `retry` makes it anyway) |
 | `talks{}` | by company key: rows of `who` (you, claude), `text`, `at`, `on`, `failed`, `say` |
 | `scan` | `status`, `step`, `steps[]`, `of`, `found`, `started`, `finished`, `typical`, `stopping`, `error` |
 | `linkedin` | `note` when paused, `wait` when pacing |
@@ -39,14 +40,17 @@ and the keys of `talks` are all this.
   - An `accepted` card may have no `wrote`.
 - `invite`: `send{state, error}`
 - `people`: `people[]` of `name`, `title`, `url`, `why`, `note`, `state` (ready, queued, sending, sent, failed, no), `error`; and `pick`
-- `resume`: `pdf`, `answers[]` of `q` `a`, `gaps[]`, `ok{pdf, answers}`, `sha{pdf, answers}`, `account`, `noLink`,
+- `resume`: `pdf`, `answers[]` (below), `gaps[]`, `ok{pdf, answers}`, `sha{pdf, answers}`, `account`, `noLink`,
   `computer{state, why}`, `apply{state, why, left[], final, block, sure}`
 - a kind the phone doesn't know is a plain row
 
-`apply.block`: captcha, code, signin, paused, before, chrome, question. Any other word is a plain stop with its `why`.
+**An answer**: `q`, `a` when the Mac is sure, else `guess` and `why`. `own` means he writes it, with no guess. `pick[]` are the form's
+choices, `many` means several (sent as "A; B"), `loose` means Yes or No but he may type his own. A guess never counts until his yes.
+
+`apply.block`: captcha, code, signin, paused, before, chrome, question, closed. Any other word is a plain stop with its `why`.
 
 **A pipeline row**: `id` (only while the Mac works on it), `company`, `role`, `status`, `at`, `url`, `logo`, `pay`, `where`, `why`,
-`how`, `posted`, `quiet`, `sent` (the day he applied), `cv` (the resume that went), `rounds[]` of `at` `who` `note` `went` `joinUrl`,
+`how`, `posted`, `quiet`, `sent` (the day he applied), `viewed` (when they opened his application), `cv` (the resume that went), `rounds[]` of `at` `who` `note` `went` `joinUrl`,
 `prep{about, stories[], ask[]}`.
 
 **A no is never shown.** `closed` rows are dropped while reading, so no screen can get at them.
@@ -68,8 +72,8 @@ At most 8192 bytes of JSON.
 | `apply` (make a resume), `skip` | `{"id"}` |
 | `approve`, `applyforme`, `atcomputer` | `{"id"}` |
 | `retry` | `{"id"}`: something the Mac couldn't make, or an unread message |
-| `okresume`, `okanswers` | `{"id", "seen"}`: `seen` is the card's `sha`, so a yes only counts for what he saw |
-| `answer` | `{"id", "i", "text"}` |
+| `okresume` | `{"id", "seen"}`: `seen` is the card's `sha`, so a yes only counts for what he saw |
+| `okanswers` | `{"id", "seen", "texts"}`: every answer in the Mac's order. All of them or none: 200 only while `sha.answers` is still `seen` and each choice is one of the form's |
 | `change` | `{"id", "text"}` |
 | `ask` | `{"id", "co", "text"}`, id `job` when it is about the company and not a card |
 | `person` | `{"id", "i", "what": "add" or "no"}` |

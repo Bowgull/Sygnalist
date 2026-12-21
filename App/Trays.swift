@@ -13,10 +13,7 @@ struct TrayView: View {
                 if let c = store.shown?.needs.first(where: { $0.id == id }) {
                     EditTray(title: c.who ?? c.title, start: c.draft ?? "", label: "Your message") { store.tap(.change(c, to: $0)) }
                 } else { Gone() }
-            case .answer(let id, let i):
-                if let c = store.shown?.needs.first(where: { $0.id == id }), let a = c.answers.flatMap({ $0.indices.contains(i) ? $0[i] : nil }) {
-                    EditTray(title: a.q, start: a.a ?? "", label: "Your answer") { store.tap(.answer(c, i, $0)) }
-                } else { Gone() }
+            case .questions(let id): if let c = store.shown?.needs.first(where: { $0.id == id }), c.answers?.isEmpty == false { QuestionsTray(card: c) } else { Gone() }
             case .paper(let named, let title): PaperTray(named: named, title: title)
             case .time(let key): if let c = store.shown?.company(key, at: store.now), c.number > 0 { TimeTray(company: c) } else { Gone() }
             }
@@ -28,8 +25,10 @@ struct TrayView: View {
         .trayLook()
     }
     private var detents: Set<PresentationDetent> {
-        if case .paper = tray { return [.large] }
-        return [.fraction(0.74), .large]
+        switch tray {
+        case .paper, .questions: return [.large]
+        default: return [.fraction(0.74), .large]
+        }
     }
 }
 
@@ -55,6 +54,113 @@ struct TrayTitle<Mark: View>: View {
 struct Gone: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View { Text("That one is done.").font(.rf(17)).task { try? await Task.sleep(nanoseconds: 900_000_000); dismiss() } }
+}
+
+/// Title on the left, Close on the right.
+struct TrayTop: View {
+    var text: String
+    var icon: Icon
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        HStack {
+            TrayTitle(text: text) { IconView(icon) }
+            Button { dismiss() } label: { HStack(spacing: 6) { IconView(.x); Text("Close").fixedSize() } }.buttonStyle(KeyStyle(kind: .no)).accessibilityIdentifier("close")
+        }
+    }
+}
+
+/// Every answer on one sheet, the ones the Mac isn't sure of first. One gold key says yes to all of it.
+struct QuestionsTray: View {
+    @State private var sheet: Questions
+    @FocusState private var typing: Int?
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    init(card: Card) { _sheet = State(initialValue: Questions(card)) }
+
+    var body: some View {
+        let answers = sheet.card.answers ?? []
+        VStack(spacing: 0) {
+            TrayTop(text: sheet.card.title, icon: .pen)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(sheet.order, id: \.self) { i in
+                        let a = answers[i], unsure = !a.isSure
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(a.q).font(.rf(14, .semibold)).foregroundColor(Look.brown)
+                            control(i, a)
+                            if let hint = sheet.hint(i) { Text(hint).font(.rf(13, .semibold)).foregroundColor(Look.rust).padding(.top, 6) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                        .background { if unsure { RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0xFFF3D6)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.rust, lineWidth: 2)) } }
+                        .overlay(alignment: .bottom) { if !unsure, i != sheet.order.last { Color(hex: 0xCDB487).frame(height: 1) } }
+                        .padding(.bottom, unsure ? 10 : 0)
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            if !sheet.isDone {
+                Button { store.tap(.okAnswers(sheet)); dismiss() } label: { HStack(spacing: 8) { IconView(.check); Text(answers.count == 1 ? "This is right" : "These are right") } }
+                    .buttonStyle(KeyStyle(kind: .gold, wide: true)).disabled(Tap.okAnswers(sheet) == nil).padding(.top, 8).accessibilityIdentifier("these-are-right")
+            }
+        }
+        .interactiveDismissDisabled(!sheet.typed.isEmpty)       // a swipe never loses what he typed
+    }
+
+    @ViewBuilder private func control(_ i: Int, _ a: Card.Answer) -> some View {
+        let now = sheet.now(i)
+        switch sheet.way(i) {
+        case .keys:
+            Side(spacing: 8) {
+                ForEach(a.pick, id: \.self) { c in
+                    let on = sheet.isPicked(i, c)
+                    Button { Buzz.turn(); sheet.pick(i, c) } label: { HStack(spacing: 6) { if on { IconView(.check, size: 18) }; Text(c) } }
+                        .buttonStyle(ChoiceStyle(on: on)).accessibilityAddTraits(on ? .isSelected : []).accessibilityLabel(c).accessibilityHint(a.q)
+                }
+                if a.loose {
+                    Button { write(i) } label: { IconView(.pen) }.buttonStyle(ChoiceStyle(on: false, small: true)).accessibilityLabel("Write my own answer: " + a.q)
+                }
+            }
+            .padding(.top, 8)
+        case .menu:
+            Menu {
+                Picker(a.q, selection: Binding(get: { now }, set: { Buzz.turn(); sheet.pick(i, $0) })) { ForEach(a.pick, id: \.self) { Text($0).tag($0) } }
+            } label: {
+                HStack { Text(a.pick.contains(now) ? now : "Pick one").font(.rf(16, .bold)).multilineTextAlignment(.leading); Spacer(); IconView(.next, size: 18).rotationEffect(.degrees(90)) }
+                    .foregroundColor(Look.ink).padding(.horizontal, 12).frame(minHeight: 46).background(ChoiceFace(on: false))
+            }
+            .accessibilityLabel(a.q).accessibilityValue(a.pick.contains(now) ? now : "Pick one").accessibilityIdentifier("menu-\(i)").padding(.top, 8)
+        case .line:
+            Button { write(i) } label: {
+                HStack(spacing: 10) { Text(now).font(.rf(17, .bold)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading); IconView(.pen) }.frame(minHeight: 44)
+            }
+            .buttonStyle(RowStyle()).accessibilityElement(children: .combine).accessibilityHint("Changes it")
+        case .write:
+            TextField("", text: Binding(get: { now }, set: { sheet.type(i, $0) }), axis: .vertical).lineLimit(2...8).focused($typing, equals: i)
+                .font(.rf(16)).padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Look.card)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Look.rust, lineWidth: 2))
+                .accessibilityLabel(a.q).accessibilityIdentifier("write-\(i)").padding(.top, 8)
+        }
+    }
+    private func write(_ i: Int) { Buzz.key(); sheet.write(i); typing = i }
+}
+
+/// A choice from their form. Green and ticked when it is his.
+struct ChoiceStyle: ButtonStyle {
+    var on: Bool
+    var small = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.rf(16, .bold)).foregroundColor(on ? Color(hex: 0x123F20) : Look.ink)
+            .padding(.horizontal, small ? 0 : 10).frame(minWidth: 44, maxWidth: small ? 44 : .infinity, minHeight: 44)
+            .background(ChoiceFace(on: on, dashed: small)).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+struct ChoiceFace: View {
+    var on: Bool
+    var dashed = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10).fill(on ? Color(hex: 0xBFE6CB) : dashed ? .clear : Color(hex: 0xFFF9EA))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(on ? Look.yes : Color(hex: 0xA98A57), style: StrokeStyle(lineWidth: 2, dash: dashed ? [5, 4] : [])))
+    }
 }
 
 struct EditTray: View {
@@ -147,13 +253,9 @@ struct PaperTray: View {
     @State private var zoom: CGFloat = 1
     @State private var pinch: CGFloat = 1
     @EnvironmentObject private var store: Store
-    @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                TrayTitle(text: title) { IconView(.file) }
-                Button { dismiss() } label: { HStack(spacing: 6) { IconView(.x); Text("Close").fixedSize() } }.buttonStyle(KeyStyle(kind: .no)).accessibilityIdentifier("close")
-            }
+            TrayTop(text: title, icon: .file)
             GeometryReader { g in
                 ScrollView([.horizontal, .vertical]) {
                     if let image {

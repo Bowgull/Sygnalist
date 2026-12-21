@@ -44,7 +44,7 @@ jobs:
         id: build
         run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build | xcbeautify --renderer github-actions
       - name: Drive the app
-        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -skip-testing:AppTests/Still -resultBundlePath run.xcresult | tee run.log | xcbeautify --renderer github-actions
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -skip-testing:AppTests/Still -skip-testing:AppTests/Tryout -resultBundlePath run.xcresult | tee run.log | xcbeautify --renderer github-actions
       - name: Again with Reduce Motion
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -71,15 +71,6 @@ jobs:
       - run: brew install xcodegen && xcodegen
       - run: set -o pipefail; xcodebuild build -scheme Sygnalist -configuration Release -destination generic/platform=iOS -derivedDataPath build | xcbeautify --renderer github-actions
       - name: Pack it, unsigned
-        run: |
-          app=build/Build/Products/Release-iphoneos/Sygnalist.app
-          find "$app" -type f | sort
-          # None of the made-up data, and no address.
-          for f in Fixtures/*.json Fixtures/*.png Fixtures/logos/*.png; do
-            if find "$app" -name "$(basename "$f")" | grep .; then echo "made-up data in the real app"; exit 1; fi
-          done
-          test -z "$(/usr/libexec/PlistBuddy -c 'Print :MacAddress' "$app/Info.plist")"
-          if strings -a "$app/Sygnalist" | grep -iE 'ts\.net|mac\.example|Users/[a-z]+/projects'; then echo "an address in the app"; exit 1; fi
-          mkdir -p Payload && cp -R "$app" Payload/ && zip -qr Sygnalist.ipa Payload && ls -la Sygnalist.ipa
+        run: sh tools/pack.sh
       - uses: actions/upload-artifact@v7
         with: { name: Sygnalist-unsigned, path: Sygnalist.ipa, retention-days: 30 }

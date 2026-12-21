@@ -248,7 +248,49 @@
     },
     {
      "q": "What do you like about onboarding?",
-     "a": ""
+     "a": "",
+     "guess": "The first good week, when a new client stops asking how and starts asking what else.",
+     "why": "From your notes on the help pages"
+    },
+    {
+     "q": "Do you need a visa to work here?",
+     "a": "",
+     "guess": "No",
+     "why": "A promise you make, so read it first",
+     "pick": [
+      "Yes",
+      "No"
+     ],
+     "loose": true
+    },
+    {
+     "q": "How did you hear about us?",
+     "a": "",
+     "pick": [
+      "LinkedIn",
+      "A friend",
+      "Our newsletter",
+      "A job board",
+      "Somewhere else"
+     ]
+    },
+    {
+     "q": "Which tools have you used?",
+     "a": "",
+     "guess": "Zendesk; Notion",
+     "why": "Both are on your resume",
+     "pick": [
+      "Zendesk",
+      "Notion",
+      "Jira"
+     ],
+     "many": true
+    },
+    {
+     "q": "In your own words, why us? No AI please.",
+     "a": "",
+     "own": true,
+     "why": "They asked for no AI, so this one is yours to write"
     }
    ],
    "gaps": [
@@ -263,7 +305,7 @@
    },
    "sha": {
     "pdf": "76737f3f2e3340e1",
-    "answers": "bb731516848734d0"
+    "answers": "7eb4bdbaead0cba8"
    },
    "who": "",
    "coName": "Maplewhim",
@@ -305,6 +347,43 @@
    "who": "",
    "coName": "Plumtrail",
    "home": "plumtrail"
+  },
+  {
+   "id": "16fc2bd947",
+   "title": "Dapplegate",
+   "line": "Resume ready",
+   "kind": "resume",
+   "url": "https://jobs.example.com/dapplegate/jobs/44000070",
+   "logo": "/jobs/logo/dapplegate.png?v=1",
+   "answers": [
+    {
+     "q": "How many years have you worked with customers?",
+     "a": "4 years"
+    },
+    {
+     "q": "What pay are you looking for?",
+     "a": "$80,000 to $90,000"
+    }
+   ],
+   "passed": true,
+   "co": "dapplegate",
+   "pdf": "/jobs/file/16fc2bd947.pdf",
+   "ok": {
+    "pdf": true,
+    "answers": true
+   },
+   "sha": {
+    "pdf": "76737f3f2e3340e1",
+    "answers": "95ee62bba781c9db"
+   },
+   "apply": {
+    "state": "stopped",
+    "why": "The posting is closed",
+    "block": "closed"
+   },
+   "who": "",
+   "coName": "Dapplegate",
+   "home": "dapplegate"
   },
   {
    "id": "c1aa828182",
@@ -441,8 +520,8 @@
   ],
   "counts": {
    "toApply": 4,
-   "gettingReady": 1,
-   "readyForYou": 5,
+   "gettingReady": 2,
+   "readyForYou": 6,
    "applied": 11,
    "confirmed": 2,
    "interview": 1,
@@ -458,6 +537,18 @@
     "c51d22f001"
    ],
    "gettingReady": [
+    {
+     "id": "b4c437371a",
+     "company": "Moonbarrel",
+     "role": "Patient Success Manager",
+     "status": "gettingReady",
+     "at": 1907436240000,
+     "url": "https://jobs.example.com/moonbarrel/jobs/44000070",
+     "pay": "$80,000 to $92,000",
+     "where": "Remote, Canada",
+     "posted": "1d",
+     "logo": "/jobs/logo/moonbarrel.png?v=1"
+    },
     {
      "id": "966fdf6154",
      "company": "Kitepaper",
@@ -510,6 +601,18 @@
      "logo": "/jobs/logo/plumtrail.png?v=1"
     },
     {
+     "id": "16fc2bd947",
+     "company": "Dapplegate",
+     "role": "Client Success Specialist",
+     "status": "readyForYou",
+     "at": 1907429100000,
+     "url": "https://jobs.example.com/dapplegate/jobs/44000070",
+     "pay": "$80,000 to $92,000",
+     "where": "Remote, Canada",
+     "posted": "2d",
+     "logo": "/jobs/logo/dapplegate.png?v=1"
+    },
+    {
      "id": "c1aa828182",
      "company": "Harborlight Desk",
      "role": "Customer Success Manager",
@@ -543,7 +646,8 @@
      "at": 1907125200000,
      "url": "https://mail.google.com/mail/u/0/#all/18f0000000000008",
      "logo": "/jobs/logo/emberlark.png?v=1",
-     "sent": 1907125200000
+     "sent": 1907125200000,
+     "viewed": 1907349900000
     },
     {
      "company": "Galepost",
@@ -771,6 +875,17 @@
  "mailAt": 1907435100000,
  "preparing": [
   {
+   "id": "b4c437371a",
+   "title": "Moonbarrel",
+   "kind": "resume",
+   "status": "failed",
+   "error": "Needs a nursing licence",
+   "started": null,
+   "anyway": true,
+   "typical": 150000,
+   "logo": "/jobs/logo/moonbarrel.png?v=1"
+  },
+  {
    "id": "966fdf6154",
    "title": "Kitepaper",
    "kind": "resume",
@@ -945,6 +1060,59 @@
    "from": "Tidewhistle Hiring",
    "text": "You are booked for a video call with Marcus. The link is in the invite.",
    "co": "tidewhistle"
+  }
+ ],
+ "agencies": [
+  {
+   "k": "agnettlebanktalent",
+   "name": "Nettlebank Talent",
+   "signed": 1906399500000,
+   "at": 1907263500000,
+   "jobs": [
+    {
+     "k": "copperwren",
+     "name": "Copperwren",
+     "role": "Client Success Associate",
+     "at": 1905881100000,
+     "logo": "/jobs/logo/copperwren.png?v=1"
+    },
+    {
+     "k": "nettlebanktalent",
+     "name": "Onboarding Manager",
+     "role": "Client not named yet",
+     "at": 1907263500000,
+     "logo": "/jobs/logo/nettlebanktalent.png?v=1"
+    }
+   ],
+   "folk": [
+    {
+     "name": "Philippa Sorrel",
+     "title": "Senior Recruiter",
+     "at": 1907263500000
+    }
+   ],
+   "story": [
+    {
+     "at": 1907263500000,
+     "t": "Email from Philippa",
+     "them": "I have a team that fits you. Can I send them your resume?",
+     "k": "gold"
+    },
+    {
+     "at": 1906399500000,
+     "t": "You signed up"
+    }
+   ],
+   "logo": "/jobs/logo/nettlebanktalent.png?v=1"
+  },
+  {
+   "k": "agoxbowthistle",
+   "name": "Oxbow & Thistle",
+   "signed": 0,
+   "at": 0,
+   "jobs": [],
+   "folk": [],
+   "story": []
   }
  ]
 }

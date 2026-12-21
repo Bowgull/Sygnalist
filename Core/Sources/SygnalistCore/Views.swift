@@ -177,12 +177,11 @@ extension MacState {
         case "applyforme": if let i, !needs[i].isSending { needs[i].apply = .init(state: "queued") }
         case "atcomputer": if let i { needs[i].computer = .init(state: "queued") }
         case "okresume": if let i { needs[i].ok = .init(pdf: true, answers: needs[i].ok?.answers) }
-        case "okanswers": if let i { needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: true) }
-        case "answer":
-            guard let i, let n = t.number("i"), needs[i].answers?.indices.contains(n) == true else { return }
-            needs[i].answers![n].a = t.text("text")
-            needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: false)
-            needs[i].sha = .init(pdf: needs[i].sha?.pdf, answers: nil)      // a yes waits until the Mac has the new answer
+        case "okanswers":
+            guard let i, let texts = t.list("texts"), texts.count == needs[i].answers?.count else { return }
+            for n in texts.indices { needs[i].answers![n].a = texts[n]; needs[i].answers![n].guess = nil; needs[i].answers![n].why = nil }
+            needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: true)
+            needs[i].sha = .init(pdf: needs[i].sha?.pdf, answers: nil)      // the next yes waits until the Mac has these
         case "change": if let i { needs[i].draft = t.text("text") }
         case "person":
             guard let i, let n = t.number("i"), let p = needs[i].people?[safe: n], ["ready", "failed"].contains(p.state ?? "") else { return }

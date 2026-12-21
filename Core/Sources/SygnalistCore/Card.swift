@@ -19,7 +19,6 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    public struct Answer: Codable, Equatable, Sendable { public var q: String; public var a: String? }
     public struct Person: Codable, Equatable, Sendable {
         public var name: String
         public var title: String?
@@ -157,14 +156,14 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
 
 /// What stopped an application, by name, and whose move it is.
 public enum Block: String, CaseIterable, Sendable {
-    case captcha, code, signin, paused, before, chrome, question
+    case captcha, code, signin, paused, before, chrome, question, closed
     public enum Move: Sendable { case mine, again, wait }     // he finishes it on the Mac, he can try again, nothing to do
 
     public var move: Move {
         switch self {
         case .captcha, .code: return .mine
         case .signin, .chrome, .question: return .again
-        case .paused, .before: return .wait
+        case .paused, .before, .closed: return .wait
         }
     }
     public var says: String {
@@ -176,6 +175,7 @@ public enum Block: String, CaseIterable, Sendable {
         case .before: return "The site says you applied to this one before. Nothing was sent."
         case .chrome: return "The Mac couldn't reach Chrome. Nothing was sent."
         case .question: return "Their form asks something new. Nothing was sent. Check the answers, then send it."
+        case .closed: return "They took the posting down. Nothing was sent."
         }
     }
 }
@@ -197,7 +197,7 @@ public enum ResumeGroup: Equatable, Sendable { case ready, check, own }
 
 /// One light and a plain word: where a job is.
 public enum Tag: String, CaseIterable, Sendable {
-    case check, ready, line, make, go, sent, stop, pc, site, captcha, code, signin, paused, before
+    case check, ready, line, make, go, sent, stop, pc, site, captcha, code, signin, paused, before, closed
     public var word: String {
         switch self {
         case .check: return "Check"
@@ -213,13 +213,14 @@ public enum Tag: String, CaseIterable, Sendable {
         case .code: return "Code"
         case .signin: return "Sign in"
         case .paused: return "Paused"
+        case .closed: return "Closed"
         }
     }
 }
 
 extension Card {
-    /// How many things on the card still want a yes: the resume, and each answer.
-    public var left: Int { (needsPdfYes ? 1 : 0) + (needsAnswersYes ? (answers ?? []).count : 0) }
+    /// How many things on the card still want a yes: the resume, and the answers.
+    public var left: Int { (needsPdfYes ? 1 : 0) + (needsAnswersYes ? 1 : 0) }
     public var needsPdfYes: Bool { pdf != nil && ok?.pdf != true }
     public var needsAnswersYes: Bool { answers?.isEmpty == false && ok?.answers != true }
     /// The Mac has it: applying, or in line to.
@@ -227,7 +228,7 @@ extension Card {
     /// Emailed to him for his computer: it leaves Today and waits on its company's page.
     public var isAtComputer: Bool { kind == .resume && computer?.state == "sent" }
     public var block: Block? { apply?.state == "stopped" ? apply?.block.flatMap(Block.init) : nil }
-    public var blankAnswers: Int { (answers ?? []).filter { $0.a.nonEmpty == nil }.count }
+    public var blankAnswers: Int { (answers ?? []).filter { !$0.isSure }.count }
 
     public var applyStep: ApplyStep? {
         guard kind == .resume else { return nil }
@@ -267,6 +268,7 @@ extension Card {
             case .before: return .before
             case .chrome: return .stop
             case .question: return .check
+            case .closed: return .closed
             }
         }
         if apply?.state == "stopped" || pdf == nil { return .stop }
@@ -277,8 +279,7 @@ extension Card {
 
     /// The small line under the company on a folded resume row. True when something is wrong.
     public var rowLine: (text: String, bad: Bool) {
-        let blank = blankAnswers, needed = blank == 1 ? "1 answer needed" : "\(blank) answers needed"
-        if pdf == nil { return ("The resume didn't build", true) }
+                if pdf == nil { return ("The resume didn't build", true) }
         if let block {
             switch block {
             case .captcha: return ("Tick the box on your Mac", true)
@@ -287,11 +288,12 @@ extension Card {
             case .paused: return ("Try again tomorrow", true)
             case .before: return ("You already applied here", true)
             case .chrome: return ("Chrome was off", true)
-            case .question: return (blank > 0 ? needed : "New questions to check", true)
+            case .question: return (toCheck ?? "New questions to check", true)
+            case .closed: return ("The job is gone", true)
             }
         }
         if apply?.state == "stopped" { return ("It stopped. See why", true) }
-        if blank > 0 { return (needed, true) }
+        if let toCheck { return (toCheck, true) }
         if left == 0, account == true { return ("Finish at your computer", false) }
         if left == 0, noLink == true { return ("Apply on their site", false) }
         return (role ?? "", false)

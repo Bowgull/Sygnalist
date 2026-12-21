@@ -1,7 +1,7 @@
 name: Sygnalist
 options:
   bundleIdPrefix: com.bowgull
-  deploymentTarget: { iOS: "16.4" }
+  deploymentTarget: { iOS: "17.0" }
   createIntermediateGroups: true
 settings:
   base:
@@ -17,9 +17,10 @@ targets:
     platform: iOS
     sources:
       - App
+      - { path: Widget, excludes: [SygnalistWidget.swift, Info.plist] }
       # Made-up data. The settings below keep it out of the real build.
       - { path: Fixtures, buildPhase: resources }
-    dependencies: [{ package: SygnalistCore, product: SygnalistCore }]
+    dependencies: [{ package: SygnalistCore, product: SygnalistCore }, { target: SygnalistWidget, embed: true }]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bowgull.sygnalist
@@ -38,6 +39,24 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
+  SygnalistWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - { path: App, includes: [Look.swift, Icons.swift, Pixels.swift, Images.swift] }
+    dependencies: [{ package: SygnalistCore, product: SygnalistCore }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.bowgull.sygnalist.widget, TARGETED_DEVICE_FAMILY: "1" }
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Sygnalist
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Its own copy: the widget shares nothing with the app.
+        MacAddress: ""
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
   AppTests:
     type: bundle.ui-testing
     platform: iOS

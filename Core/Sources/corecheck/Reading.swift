@@ -92,13 +92,13 @@ func order() {
     same(t.after.map(\.name), ["Copperwren"], "how did it go")
     same(t.followUps.map(\.title), ["Tidewhistle"], "follow-ups")
     same(t.toAdd.map(\.title), ["Emberlark", "Pebblewick", "Marrowmint"], "people to add")
-    same(t.jobs.map(\.company), ["Junipery", "Quillfox", "Beaconberry", "Rookstead"], "new jobs stay newest first")
+    same(t.jobs.map(\.company), ["Junipery", "Quillfox", "Beaconberry", "Rookstead"], "new jobs keep the Mac's order")
     // However the Mac mixes them, a company's page keeps the same order.
     let mixed = state(edited("today") { o in
         o["needs"] = (o["needs"] as! [[String: Any]]).reversed().map { var c = $0; c["home"] = "tidewhistle"; return c } + [["id": "p", "title": "x", "kind": "prep", "home": "tidewhistle"]]
     })!
     let kinds = mixed.company("tidewhistle", at: mixed.at)!.needs.map(\.word)
-    same(Array(kinds.dropFirst()), ["invite", "accepted", "accepted", "reply", "prep", "followup", "people", "people", "people", "resume", "resume", "resume", "resume", "resume"], "person, prep, follow-up, people, resumes")
+    same(Array(kinds.dropFirst()), ["invite", "accepted", "accepted", "reply", "prep", "followup", "people", "people", "people", "resume", "resume", "resume", "resume", "resume", "resume"], "person, prep, follow-up, people, resumes")
 
     // A no is never shown. Not as a company, a search hit, a count, a card's page or a line in a story.
     let no = state(edited("today") { o in
@@ -133,6 +133,62 @@ func groups() {
     same(all.count, t.waiting + t.reading.count + t.sending.count + t.making.count + t.jobs.count, "and nothing is left out")
     same(Today().sections().count, 0, "an empty day has none")
     let landed = Today().sections(landed: t.sending); same([landed.count, landed[0].count, landed[0].items.count], [1, 0, 1], "one that just went shows, and isn't counted as work")
+}
+
+/// Every answer on one sheet.
+func questions() {
+    let s = state(fixture("today"))!, card = s.needs.first { $0.title == "Maplewhim" }!
+    var q = Questions(card)
+    same(card.questionsWord, "5 questions to check", "the button"); same(card.rowLine.text, "5 questions to check", "and the row")
+    same(s.needs.first { $0.title == "Cinderbell" }!.questionsWord, "Your 2 answers", "after his yes")
+    same(q.order, [2, 3, 4, 5, 6, 0, 1], "the ones it isn't sure of first")
+    same(q.order.map(q.way), [.line, .keys, .menu, .keys, .write, .line, .line], "each in its own way")
+    same(q.now(2), "The first good week, when a new client stops asking how and starts asking what else.", "a guess is shown"); same(q.hint(2), "Best guess. From your notes on the help pages", "as a guess")
+    same(q.hint(6), "They asked for no AI, so this one is yours to write", "or why there is none"); same(q.hint(0), nil, "a sure one needs none"); same(q.now(6), "", "and nothing is made up")
+    check(!q.isFull && Tap.okAnswers(q) == nil, "no yes while one is empty")
+    q.pick(5, "Jira"); same(q.now(5), "Zendesk; Notion; Jira", "picks several"); q.pick(5, "Zendesk"); same(q.now(5), "Notion; Jira", "and takes one back, in the form's order")
+    check(q.isPicked(5, "Jira") && !q.isPicked(5, "Zendesk"), "and shows it")
+    q.pick(3, "Yes"); check(q.isPicked(3, "Yes") && !q.isPicked(3, "No"), "yes or no")
+    q.write(3); same(q.way(3), .write, "the pencil opens his own words"); q.type(3, "Only for the US office"); same(q.way(3), .write, "he keeps typing")
+    q.pick(4, "Our newsletter"); check(!q.isFull, "still one left"); q.type(6, "  You kept the swim school.  ")
+    check(q.isFull, "all there"); let tap = Tap.okAnswers(q)!
+    same(tap.body["texts"], .list(["4 years", "$80,000 to $90,000", q.now(2), "Only for the US office", "Our newsletter", "Notion; Jira", "You kept the swim school."]), "every answer in the Mac's order")
+    same(tap.body["seen"], .text(card.sha!.answers!), "for the list he saw"); same(tap.path, "okanswers", "one tap")
+    q.type(4, "A pigeon"); check(!q.isFull, "only the form's own choices can go"); q.type(6, "  "); check(q.texts[6].isEmpty, "blank is empty")
+    q.type(0, String(repeating: "x", count: 900)); same(q.texts[0].count, 600, "as long as the Mac takes")
+    let done = Questions(s.needs.first { $0.title == "Cinderbell" }!); check(done.isDone, "nothing to say yes to again")
+    var changed = done; changed.type(0, "5 years"); check(!changed.isDone && Tap.okAnswers(changed) != nil, "unless he changes one")
+    let odd = state(edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { var c = $0; if c["title"] as? String == "Maplewhim" { c["answers"] = [["q": "A?", "a": 4, "pick": "x", "many": "?"], ["q": "B?", "pick": ["1", 2, "3"], "guess": ["no"]]] }; return c } })!.needs.first { $0.title == "Maplewhim" }!
+    same(odd.answers?.count, 2, "a broken choice doesn't lose the question"); same(Questions(odd).texts, ["", ""], "or make an answer up")
+}
+
+/// Someone who finds him jobs.
+func agencies() {
+    let s = state(fixture("today"))!, t = Trail(s.companies(at: s.at), agencies: s.agencies, now: s.at)
+    same(t.legs.map(\.title), ["Interview", "Talking", "Getting ready", "Agencies", "Applied"], "right before Applied")
+    let leg = t.legs[3]; check(leg.lit && leg.companies.isEmpty, "a group of their own"); same(leg.count, 2, "two")
+    let a = leg.agencies[0], b = leg.agencies[1]
+    same([a.line, b.line], ["Philippa Sorrel", "Not signed up yet"], "who he knows there"); same([a.stands(s.at), b.stands(s.at)], ["You signed up 12 days ago", "Not signed up yet"], "how it stands")
+    same(a.jobs.map(\.name), ["Copperwren", "Onboarding Manager"], "the jobs that came through"); same(b.at, nil, "no day is never today")
+    same(a.story.map(\.text), ["Email from Philippa", "You signed up"], "what happened"); same(a.story[0].kind, .big, "their words are big")
+    same(s.agency(for: "copperwren")?.name, "Nettlebank Talent", "and the company says who"); same(s.agency(for: "nettlebanktalent"), nil, "an agency isn't through itself"); same(s.agency(for: "mosswick"), nil, "nor is anyone else")
+    let ember = s.company("emberlark", at: s.at)!
+    check(ember.story(s.at).contains { $0.text == "They opened your application" && $0.kind == .person }, "they opened it: in the story")
+    var bare = ember; bare.needs = []; same(bare.line(s.at), CompanyLine(text: "Opened your application yesterday", tone: .person), "and on its row")
+    bare.number = 1; same(bare.line(s.at), nil, "but not once there is an interview")
+    let none = state(edited("today") { o in o["agencies"] = [["name": "No key"], 4, ["k": "agx", "name": "Bare"]] })!; same(none.agencies.map(\.name), ["Bare"], "a broken one doesn't lose the rest")
+}
+
+/// A job that rules him out, and one that is gone.
+func ruledOut() {
+    let s = state(fixture("today"))!, t = s.today(now: s.at)
+    let no = t.making.first { $0.company == "Moonbarrel" }!, failed = t.making.first { $0.company == "Copperwren" }!
+    same(no.problem, "Needs a nursing licence. Tap to make it anyway", "a must-have rules him out: the reason, then anyway")
+    same(failed.problem, "The page didn't load. Tap to try again", "anything else is another try"); same(Tap.retry(no).path, "retry", "with the same key")
+    let gone = s.needs.first { $0.title == "Dapplegate" }!
+    same(gone.block, .closed, "the job is gone"); same(gone.block?.move, .wait, "with nothing to try again"); same(gone.tag.word, "Closed", "its word"); same(gone.rowLine.text, "The job is gone", "its line")
+    let order = state(edited("today") { o in o["fresh"] = Array((o["fresh"] as! [Any]).reversed()) })!
+    same(order.today(now: order.at).jobs.map(\.company), t.jobs.map(\.company).reversed(), "whatever order the Mac sends is the order shown")
 }
 
 /// One card of a kind is laid out, the rest are one line each.
@@ -240,7 +296,7 @@ func messages() {
 
 func resumes() {
     let s = state(fixture("today"))!, t = s.today(now: s.at)
-    same(t.ready.map(\.title), ["Cinderbell"], "ready"); same(t.check.map(\.title), ["Maplewhim"], "to check")
+    same(t.ready.map(\.title), ["Cinderbell"], "ready"); same(t.check.map(\.title), ["Maplewhim", "Dapplegate"], "to check")
     same(Set(t.own.map(\.title)), ["Plumtrail", "Harborlight Desk"], "his to send"); same(t.sending.map(\.title), ["Otterby"], "the Mac has it")
     func card(_ change: (inout [String: Any]) -> Void) -> Card {
         state(edited("today") { o in
@@ -259,19 +315,19 @@ func resumes() {
     same(card { $0["apply"] = ["state": "applying", "sure": true] }.applyStep, .applying(makingSure: true), "making sure it went")
     same(card { $0["account"] = true }.tag, .pc, "computer"); same(card { $0["noLink"] = true }.group, .own, "their site")
     check(Tap.atComputer(card { $0["account"] = true }) != nil && Tap.atComputer(card { $0["account"] = true; $0["ok"] = nil }) == nil, "the email needs both yeses")
-    check(card { $0["apply"] = ["state": "stopped", "why": "Slow page", "block": "closed"] }.applyStep == .stopped("Slow page", more: [], canRetry: true, left: 0), "a stop with no name still says why")
+    check(card { $0["apply"] = ["state": "stopped", "why": "Slow page", "block": "account"] }.applyStep == .stopped("Slow page", more: [], canRetry: true, left: 0), "a stop with no name still says why")
     for b in Block.allCases {
         let c = card { $0["apply"] = ["state": "stopped", "block": b.rawValue] }
         check(c.block == b && c.group == (b.move == .mine ? .own : .check) && !c.isReady, "stopped by \(b)")
         check(!c.rowLine.text.isEmpty && c.rowLine.bad, "and says so")
     }
-    check(Tap.okResume(card { $0["sha"] = ["answers": "b"] }) == nil && Tap.okAnswers(card { $0["answers"] = [["q": "Why?"]] }) == nil, "no yes to what isn't there")
+    check(Tap.okResume(card { $0["sha"] = ["answers": "b"] }) == nil && Tap.okAnswers(Questions(card { $0["answers"] = [["q": "Why?"]] })) == nil, "no yes to what isn't there")
     // An unfolded row stays where he opened it while he approves it.
     let maple = t.check[0]
     let after = state(edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { c in
         guard c["title"] as? String == "Maplewhim" else { return c }
         var c = c; c["ok"] = ["pdf": true, "answers": true]; c["answers"] = [["q": "Why?", "a": "Because"]]; return c } })!
-    same(after.today(now: after.at, open: (maple.id, .check)).check.map(\.id), [maple.id], "open: it stays")
+    same(after.today(now: after.at, open: (maple.id, .check)).check.first?.id, maple.id, "open: it stays")
     check(after.today(now: after.at).ready.contains { $0.id == maple.id }, "closed: it moves")
 }
 

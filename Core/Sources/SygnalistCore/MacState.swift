@@ -20,11 +20,12 @@ public struct MacState: Decodable, Equatable, Sendable {
     public var mailSorted: Date?
     public var folk: [Folk]
     public var letters: [Letter]
+    public var agencies: [Agency]
     /// The Mac remembers each tap's mark, so any tap can be sent twice and runs once.
     public var knowsMarks: Bool
 
     enum Key: String, CodingKey {
-        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, marks
+        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, marks
     }
     private struct LinkedIn: Decodable { var note: String?; var wait: String? }
 
@@ -53,6 +54,7 @@ public struct MacState: Decodable, Equatable, Sendable {
         mailSorted = c.date(.mailAt)
         folk = c.list(.folk)
         letters = c.list(.mail)
+        agencies = c.list(.agencies)
         knowsMarks = c.flag(.marks)
         // A finished resume comes without its job title. The same job in the pipeline has it.
         for i in needs.indices where needs[i].kind == .resume && needs[i].role == nil {
@@ -176,10 +178,11 @@ public struct PipelineRow: Decodable, Equatable, Sendable {
     public var quiet: Bool
     public var sent: Date?               // the day he applied
     public var cv: String?               // the resume that went out
+    public var viewed: Date?             // they opened his application
     public var rounds: [Round]
     public var prep: Prep?
 
-    enum Key: String, CodingKey { case id, company, role, status, at, url, logo, pay, place = "where", why, how, posted, quiet, sent, cv, rounds, prep }
+    enum Key: String, CodingKey { case id, company, role, status, at, url, logo, pay, place = "where", why, how, posted, quiet, sent, viewed, cv, rounds, prep }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         company = try c.decode(String.self, forKey: .company)
@@ -191,6 +194,7 @@ public struct PipelineRow: Decodable, Equatable, Sendable {
         logo = c.soft(String.self, .logo)
         pay = c.soft(String.self, .pay).nonEmpty
         place = c.soft(String.self, .place).nonEmpty
+        viewed = c.date(.viewed)
         why = c.soft(String.self, .why)
         how = c.soft(String.self, .how)
         posted = c.soft(String.self, .posted)
@@ -297,6 +301,8 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
 
     /// A new message he tapped: it stays where he tapped it, not with the Mac's own work.
     public var read: Bool?
+    /// A must-have rules him out. The next tap makes the resume anyway.
+    public var anyway: Bool?
     public var person: String { String(title.components(separatedBy: " · ")[0].split(separator: ",")[0]) }
 
     /// "Pat Example · Company" and "Pat Example, Company" are about the company.
@@ -326,7 +332,8 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
     }
     public var problem: String {
         guard let error = error.nonEmpty else { return "Couldn't do it. Tap to try again" }
-        return error.replacingOccurrences(of: #"\.?\s*Tap to try again\.?$"#, with: "", options: .regularExpression) + ". Tap to try again"
+        let next = anyway == true ? ". Tap to make it anyway" : ". Tap to try again"
+        return error.replacingOccurrences(of: #"\.?\s*Tap to try again\.?$"#, with: "", options: .regularExpression) + next
     }
 }
 

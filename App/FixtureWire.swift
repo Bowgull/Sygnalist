@@ -52,10 +52,9 @@ final class FixtureWire: Wire, @unchecked Sendable {
         case "approve": guard n != nil else { return false }; set("send", "state", "sending")
         case "change": guard let n else { return false }; needs[n]["draft"] = b["text"]
         case "okresume": guard n != nil else { return false }; set("ok", "pdf", true)
-        case "okanswers": guard n != nil else { return false }; set("ok", "answers", true)
-        case "answer":
-            guard let n, var a = needs[n]["answers"] as? [[String: Any]], let i = b["i"] as? Int, a.indices.contains(i) else { return false }
-            a[i]["a"] = b["text"]; needs[n]["answers"] = a; set("ok", "answers", false); set("sha", "answers", "new")
+        case "okanswers":
+            guard let n, let texts = b["texts"] as? [String], let a = needs[n]["answers"] as? [[String: Any]], texts.count == a.count else { return false }
+            needs[n]["answers"] = zip(a, texts).map { q, t in var q = q; q["a"] = t; q["guess"] = nil; q["why"] = nil; return q }; set("ok", "answers", true); set("sha", "answers", "new")
         case "applyforme": guard n != nil else { return false }; set("apply", "state", "queued")
         case "atcomputer": guard n != nil else { return false }; set("computer", "state", "queued")
         case "person":

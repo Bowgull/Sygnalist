@@ -3,11 +3,12 @@ import Foundation
 /// One thing he tapped. Its mark is made once and never changes, so the Mac can tell a retry from a second tap.
 public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public enum Value: Codable, Equatable, Sendable {
-        case text(String), number(Int), flag(Bool)
+        case text(String), number(Int), flag(Bool), list([String])
         public init(from decoder: Decoder) throws {
             let c = try decoder.singleValueContainer()
             if let v = try? c.decode(Bool.self) { self = .flag(v) }
             else if let v = try? c.decode(Int.self) { self = .number(v) }
+            else if let v = try? c.decode([String].self) { self = .list(v) }
             else { self = .text(try c.decode(String.self)) }
         }
         public func encode(to encoder: Encoder) throws {
@@ -16,6 +17,7 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
             case .text(let v): try c.encode(v)
             case .number(let v): try c.encode(v)
             case .flag(let v): try c.encode(v)
+            case .list(let v): try c.encode(v)
             }
         }
     }
@@ -48,6 +50,7 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public var patience: TimeInterval { ["scan", "stop"].contains(path) ? 30 * 60 : 24 * 3600 }
 
     func text(_ key: String) -> String? { if case .text(let v)? = body[key] { return v } else { return nil } }
+    func list(_ key: String) -> [String]? { if case .list(let v)? = body[key] { return v } else { return nil } }
     func number(_ key: String) -> Int? { if case .number(let v)? = body[key] { return v } else { return nil } }
 
     /// The card or job it is about, so its row can show the tap at once.
@@ -58,8 +61,8 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     var subject: String { path == "ask" ? "ask " + (company ?? "") : about ?? company ?? path }
     /// Typing again replaces what was typed before, while that still waits.
     var replaces: String? {
-        guard ["note", "time", "change", "answer", "settings"].contains(path) else { return nil }
-        return [path, about, company, text("key"), number("n").map(String.init), number("i").map(String.init)].map { $0 ?? "" }.joined(separator: "|")
+        guard ["note", "time", "change", "settings"].contains(path) else { return nil }
+        return [path, about, company, text("key"), number("n").map(String.init)].map { $0 ?? "" }.joined(separator: "|")
     }
 
     // Every tap there is. Nothing else in the app can make one.
@@ -82,10 +85,6 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public static func change(_ card: Card, to text: String) -> Tap? {
         clean(text, 1500).map { Tap("change", ["id": .text(card.id), "text": .text($0)], title: "Change for " + card.title) }
     }
-    public static func answer(_ card: Card, _ i: Int, _ text: String) -> Tap? {
-        guard let q = card.answers?[safe: i]?.q, let text = clean(text, 600) else { return nil }
-        return Tap("answer", ["id": .text(card.id), "i": .number(i), "text": .text(text)], title: "Answer for " + card.title, saw: q)
-    }
     public static func ask(_ text: String, card: String?, company: String) -> Tap? {
         clean(text, 600).map { Tap("ask", ["id": .text(card ?? "job"), "co": .text(company), "text": .text($0)], title: "Question about " + company) }
     }
@@ -106,10 +105,6 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     /// A yes to the resume or the answers as he saw them. Nil when the card carries nothing to say yes to.
     public static func okResume(_ card: Card) -> Tap? {
         card.sha?.pdf.nonEmpty.map { Tap("okresume", ["id": .text(card.id), "seen": .text($0)], title: "Yes to the resume for " + card.title) }
-    }
-    public static func okAnswers(_ card: Card) -> Tap? {
-        guard card.answers?.isEmpty == false, card.blankAnswers == 0 else { return nil }
-        return card.sha?.answers.nonEmpty.map { Tap("okanswers", ["id": .text(card.id), "seen": .text($0)], title: "Yes to the answers for " + card.title) }
     }
     /// Sends one application. Only from a card where everything is approved.
     public static func applyForMe(_ card: Card, at: Date = Date()) -> Tap? {
@@ -172,9 +167,10 @@ extension Tap {
             guard let p = card?.people?[safe: number("i") ?? -1] else { return gone }
             guard p.name == saw else { return .changed }
             return ["ready", "failed"].contains(p.state ?? "") ? .go : .landed
-        case "answer":
-            guard let a = card?.answers?[safe: number("i") ?? -1] else { return gone }
-            return a.q != saw ? .changed : a.a == text("text") ? .landed : .go
+        case "okanswers":
+            guard let card else { return gone }
+            if card.sha?.answers == saw { return .go }
+            return tried && card.ok?.answers == true && (card.answers ?? []).map({ $0.a?.trimmed ?? "" }) == list("texts") ? .landed : .changed
         case "round":
             guard let co = state.companies().first(where: { $0.key == company }) else { return gone }
             return String(co.number) == saw ? .go : gone

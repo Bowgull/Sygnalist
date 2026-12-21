@@ -22,20 +22,7 @@ struct CompanyPage: View {
             } else { asks }
             if !c.folk.isEmpty {
                 Heading("People here")
-                ForEach(c.folk) { p in
-                    HStack(spacing: 12) {
-                        Face(name: p.name, said: p.state != .asked)
-                        Side(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(p.name).font(.rf(16, .bold)).foregroundColor(Look.cream)
-                                if let t = p.title { Text(t).font(.rf(15)).foregroundColor(Look.lilac) }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(p.stands(now)).font(.rf(14, .semibold)).foregroundColor(p.state == .asked ? Look.lilac : Look.leaf).multilineTextAlignment(.trailing).frame(maxWidth: 110, alignment: .trailing)
-                        }
-                    }
-                    .padding(.vertical, 7).accessibilityElement(children: .combine)
-                }
+                ForEach(c.folk) { p in PersonRow(name: p.name, title: p.title, stands: p.stands(now), said: p.state != .asked) }
             }
             let story = c.story(now)
             if !story.isEmpty { Heading("So far"); ForEach(story) { StoryRow(moment: $0, last: $0.id == story.last?.id, company: c.name) } }
@@ -52,6 +39,7 @@ struct CompanyPage: View {
                 Text(company.name).font(.rf(28, .heavy)).foregroundColor(Look.cream).accessibilityAddTraits(.isHeader)
                 if !company.role.isEmpty { Text(company.role).font(.rf(17)).foregroundColor(Look.lilac) }
                 if !deal.isEmpty { Text(deal).font(.rf(17, .semibold)).foregroundColor(Look.cream) }
+                if let a = store.shown?.agency(for: company.key) { Text("Through " + a.name).font(.rf(17, .semibold)).foregroundColor(Look.cream) }
             }
         }
     }
@@ -149,6 +137,27 @@ struct Steps: View {
         .padding(.top, 22).padding(.bottom, 14)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(Company.steps[at])\(at == 2 && company.number > 0 ? " \(company.number)" : ""), step \(at + 1) of \(Company.steps.count)")
+    }
+}
+
+struct PersonRow: View {
+    var name: String
+    var title: String?
+    var stands: String
+    var said: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            Face(name: name, said: said)
+            Side(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name).font(.rf(16, .bold)).foregroundColor(Look.cream)
+                    if let title { Text(title).font(.rf(15)).foregroundColor(Look.lilac) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(stands).font(.rf(14, .semibold)).foregroundColor(said ? Look.leaf : Look.lilac).multilineTextAlignment(.trailing).frame(maxWidth: 110, alignment: .trailing)
+            }
+        }
+        .padding(.vertical, 7).accessibilityElement(children: .combine)
     }
 }
 

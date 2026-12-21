@@ -1,5 +1,8 @@
 import SwiftUI
 import SygnalistCore
+#if os(iOS)
+import WidgetKit
+#endif
 
 @main struct SygnalistApp: App {
     @StateObject private var store = SygnalistApp.start()
@@ -33,11 +36,15 @@ struct Root: View {
     var body: some View {
         ZStack {
             Look.night.ignoresSafeArea()
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "widget") { WidgetWall() } else if store.hasAddress { Main() } else { FirstRun() }
+            #else
             if store.hasAddress { Main() } else { FirstRun() }
+            #endif
             WoodFrame()
         }
         .task(id: phase == .active && store.hasAddress) { if phase == .active, store.hasAddress { await store.watch() } }
-        .onChange(of: phase) { if $0 == .background { Finish.run(store) } else if $0 == .active { store.moved(to: SygnalistApp.address) } }
+        .onChange(of: phase) { if $0 == .background { Finish.run(store); Finish.tellWidgets() } else if $0 == .active { store.moved(to: SygnalistApp.address) } }
     }
 }
 
@@ -47,6 +54,12 @@ struct Root: View {
     private static var id = UIBackgroundTaskIdentifier.invalid
     private static func end() { if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid } }
     #endif
+    /// The widget shows what he just did as soon as he leaves.
+    static func tellWidgets() {
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
     static func run(_ store: Store) {
         #if os(iOS)
         guard !store.waiting.isEmpty, id == .invalid else { return }
@@ -107,6 +120,9 @@ struct Home: View {
                 }
                 VStack(spacing: 0) {
                     Strip().padding(.horizontal, 20).padding(.top, 10)
+                    #if TESTBUILD && os(iOS)
+                    TestAlert().padding(.horizontal, 20).padding(.top, 26)
+                    #endif
                     pages.padding(.top, 26)
                     Tabs().padding(.horizontal, 20).padding(.top, 4).padding(.bottom, max(14, g.safeAreaInsets.bottom * 0.5 + 6))
                 }
@@ -214,19 +230,24 @@ struct Tabs: View {
 struct CompanyScreen: View {
     var key: String
     @EnvironmentObject private var store: Store
+    /// The page under this one.
+    private var from: String {
+        if let i = store.path.firstIndex(of: key), i > 0, let a = store.shown?.agencies.first(where: { $0.key == store.path[i - 1] }) { return a.name }
+        return store.tab == 1 ? "Pipeline" : "Today"
+    }
     var body: some View {
         let s = store.shown
         ZStack(alignment: .top) {
             Forest(time: s?.timeOfDay ?? .night, dark: .page)
             VStack(spacing: 0) {
                 HStack {
-                    Button { Buzz.key(); if !store.path.isEmpty { store.path.removeLast() } } label: { HStack(spacing: 4) { IconView(.back, size: 16); Text(store.tab == 1 ? "Pipeline" : "Today") } }
-                        .buttonStyle(KeyStyle(kind: .plate)).accessibilityLabel("Back to " + (store.tab == 1 ? "Pipeline" : "Today")).accessibilityIdentifier("back")
+                    Button { Buzz.key(); if !store.path.isEmpty { store.path.removeLast() } } label: { HStack(spacing: 4) { IconView(.back, size: 16); Text(from).lineLimit(1) } }
+                        .buttonStyle(KeyStyle(kind: .plate)).accessibilityLabel("Back to " + from).accessibilityIdentifier("back")
                     Spacer()
                     if store.offline { Unreachable() }
                 }
                 .padding(.horizontal, 20).padding(.top, 10)
-                Page { if let c = s?.company(key, at: store.now) { CompanyPage(company: c) } }.padding(.top, 6)
+                Page { if let a = s?.agencies.first(where: { $0.key == key }) { AgencyPage(agency: a) } else if let c = s?.company(key, at: store.now) { CompanyPage(company: c) } }.padding(.top, 6)
             }
         }
     }

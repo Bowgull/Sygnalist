@@ -9,3 +9,4 @@ Local.xcconfig
 shots/
 *.xcodeproj/
 App/Info.plist
+Widget/Info.plist

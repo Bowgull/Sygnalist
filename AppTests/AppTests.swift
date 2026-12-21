@@ -59,7 +59,15 @@ final class Screens: Driver {
         open("today"); tab("Pipeline").tap(); settle(); XCTAssert(text("Talking").exists)
         company("velvetpine"); XCTAssert(text("Their move.").exists); XCTAssert(text("No application yet").exists); shot("company-talking")
     }
+    func testAgency() {
+        open("today"); tab("Pipeline").tap(); settle()
+        reach(any("agency-agnettlebanktalent")); shot("pipeline-agencies"); any("agency-agnettlebanktalent").tap()
+        XCTAssert(text("Jobs through them").waitForExistence(timeout: 5)); shot("agency")
+        any("company-copperwren").tap(); XCTAssert(text("Through Nettlebank Talent").waitForExistence(timeout: 5)); shot("company-through-agency")
+        any("back").tap(); XCTAssert(text("Jobs through them").waitForExistence(timeout: 5), "back goes to the agency")
+    }
     func testInterviewDay() { open("day"); XCTAssert(text("Join").exists); shot("today-interview-day") }
+    func testWidget() { open(nil, ["-fixture", "today", "-widget", "YES"]); XCTAssert(text("Can't reach Mac").waitForExistence(timeout: 20)); shot("widget-medium") }
     func testClear() { open("clear"); XCTAssert(text("You're clear.").exists); shot("today-clear") }
     func testPipeline() {
         open("today"); app.swipeLeft(); settle()
@@ -144,8 +152,15 @@ final class Taps: Driver {
         open("today")
         reach(any("resume-maplewhim")).tap()
         XCTAssertFalse(any("send-application").exists && any("send-application").isEnabled, "nothing goes before both yeses")
+        reach(any("questions")).tap(); let yes = any("these-are-right"); XCTAssert(yes.waitForExistence(timeout: 5)); XCTAssertFalse(yes.isEnabled, "dim until all are filled"); shot("questions-1")
+        for _ in 0..<6 where !any("menu-4").isHittable { drag(from: 0.6, to: 0.4) }
+        any("menu-4").tap(); XCTAssert(app.buttons["A friend"].waitForExistence(timeout: 5)); shot("questions-menu"); app.buttons["A friend"].tap(); settle()
+        for _ in 0..<6 where !any("write-6").isHittable { drag(from: 0.6, to: 0.4) }
+        any("write-6").tap(); any("write-6").typeText("You kept the swim school"); shot("questions-2")
+        XCTAssert(yes.isEnabled, "all there"); yes.tap(); gone(yes, "one yes for all of it")
+        XCTAssert(text("Your 7 answers").waitForExistence(timeout: 5)); shot("questions-approved")
         reach(any("approve-resume")).tap(); gone(any("approve-resume"), "approved")
-        shot("resume-approved")
+        reach(any("send-application")); XCTAssert(any("send-application").isEnabled, "now it can go"); shot("resume-approved")
     }
 }
 
@@ -177,5 +192,38 @@ final class Still: Driver {
         open("today"); shot("still-today")
         reach(any("resume-maplewhim")).tap(); settle(); shot("still-resume")
         tab("Pipeline").tap(); settle(); shot("still-pipeline")
+    }
+}
+
+/// The test build only: the real alert and the real widget, in the phone's own Home Screen. No address in it, so the widget has to say so.
+final class Tryout: XCTestCase {
+    private let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    override func setUp() { continueAfterFailure = false }
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+    private func says(_ s: String) -> XCUIElement { home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
+
+    func testAlertRingsWithTheAppClosed() {
+        app.launchArguments = ["-fixture", "today"]; app.launch()
+        let allow = home.buttons["Allow"]; XCTAssert(allow.waitForExistence(timeout: 30)); allow.tap()
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Test alert rings at")).firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1); shot("test-app")
+        app.terminate()
+        XCTAssert(says("The phone rang this by itself").waitForExistence(timeout: 150), "it rings with the app closed"); shot("test-alert")
+    }
+    func testWidgetGoesOnTheHomeScreen() {
+        XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 2)
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); Thread.sleep(forTimeInterval: 1); shot("home-1")
+        let edit = home.buttons["Edit"]; if edit.waitForExistence(timeout: 5) { edit.tap() }
+        let add = home.buttons["Add Widget"]; XCTAssert(add.waitForExistence(timeout: 5)); add.tap(); Thread.sleep(forTimeInterval: 2); shot("home-2")
+        let find = home.searchFields.firstMatch; XCTAssert(find.waitForExistence(timeout: 10)); find.tap(); find.typeText("Sygnalist"); Thread.sleep(forTimeInterval: 2); shot("home-3")
+        let ours = home.cells.matching(NSPredicate(format: "label CONTAINS 'Sygnalist'")).firstMatch
+        (ours.exists ? ours : home.staticTexts["Sygnalist"].firstMatch).tap(); Thread.sleep(forTimeInterval: 2); shot("home-4")
+        home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap(); Thread.sleep(forTimeInterval: 2)
+        let done = home.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() } else { XCUIDevice.shared.press(.home) }
+        XCTAssert(says("No Mac address in this copy").waitForExistence(timeout: 30), "it runs, and says what it is missing"); shot("home-widget")
+        let again = home.buttons["Ask the Mac again"].firstMatch; XCTAssert(again.exists, "the key is there"); again.tap(); Thread.sleep(forTimeInterval: 3)
+        XCTAssert(says("No Mac address in this copy").exists, "a tap stays on the Home Screen"); shot("home-widget-tapped")
     }
 }

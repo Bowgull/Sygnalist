@@ -135,14 +135,16 @@ public struct Trail: Equatable, Sendable {
     public struct Leg: Equatable, Identifiable, Sendable {
         public var title: String
         public var lit: Bool
-        public var companies: [Company]
+        public var companies: [Company] = []
+        public var agencies: [Agency] = []
+        public var count: Int { companies.count + agencies.count }
         public var id: String { title }
     }
     public var legs: [Leg]
     public var quiet: [Company]
 
     /// Every company on one trail, the closest to a job at the top.
-    public init(_ all: [Company], now: Date) {
+    public init(_ all: [Company], agencies: [Agency] = [], now: Date) {
         let moving = all.filter { !$0.isQuiet(now) }
         func leg(_ title: String, _ stages: [String], lit: Bool, talk: Bool = false) -> Leg {
             Leg(title: title, lit: lit, companies: moving.enumerated().filter { talk ? $0.element.isTalk : stages.contains($0.element.stage) }
@@ -150,8 +152,9 @@ public struct Trail: Equatable, Sendable {
         }
         legs = [leg("Offer", ["offer"], lit: true), leg("Interview", ["booked", "interview"], lit: true),
                 leg("Talking", [], lit: true, talk: true),
-                leg("Getting ready", ["readyForYou", "gettingReady"], lit: true), leg("Applied", ["applied", "confirmed"], lit: false)]
-            .filter { !$0.companies.isEmpty }
+                leg("Getting ready", ["readyForYou", "gettingReady"], lit: true),
+                Leg(title: "Agencies", lit: true, agencies: agencies), leg("Applied", ["applied", "confirmed"], lit: false)]
+            .filter { $0.count > 0 }
         quiet = all.filter { $0.isQuiet(now) }
     }
 
@@ -188,6 +191,7 @@ extension Company {
         if let first = needs.first { return CompanyLine(text: first.verb + (needs.count > 1 ? ", \(needs.count - 1) more to do" : ""), tone: .his) }
         if let making { return CompanyLine(text: making.doing, tone: .person) }
         if let p = inside.first { return CompanyLine(text: Words.first(p.name) + ": " + p.stands(time).lowercasedFirst, tone: .person) }
+        if let viewed = row?.viewed, number == 0 { return CompanyLine(text: "Opened your application " + Words.since(viewed, now: time), tone: .person) }
         return nil
     }
 
@@ -219,6 +223,7 @@ extension Company {
         }
         for l in letters { add(l.at, "Email from \(l.from)", .big, them: l.text) }
         if !stage.isEmpty, step > 0 { add(row?.sent ?? at, "You applied", .big, cv: row?.cv) }
+        add(row?.viewed, "They opened your application", .person)
         for (i, r) in rounds.enumerated() where r.at.map({ $0 < time }) == true { add(r.at, "Interview \(i + 1)" + (r.who.map { " with " + $0 } ?? ""), .big) }
         return o.sorted { ($0.at, -$0.id) > ($1.at, -$1.id) }
     }

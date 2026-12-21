@@ -110,6 +110,7 @@ struct TagView: View {
         case .signin: return .key
         case .paused: return .pause
         case .before, .sent: return .check
+        case .closed: return .x
         default: return nil
         }
     }
@@ -122,7 +123,7 @@ struct TagView: View {
         case .make, .go: return Color(hex: 0xFFC2B3)
         case .line: return Look.lilac
         case .sent: return Look.cream
-        case .check, .paused, .before: return onPaper ? Color(hex: 0x5E4320) : Look.cream
+        case .check, .paused, .before, .closed: return onPaper ? Color(hex: 0x5E4320) : Look.cream
         }
     }
 

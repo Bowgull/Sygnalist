@@ -5,7 +5,7 @@ import SygnalistCore
 enum Tray: Identifiable, Equatable {
     case ask(card: String?, key: String, name: String)
     case change(card: String)
-    case answer(card: String, Int)
+    case questions(card: String)
     case paper(String, title: String)
     case time(company: String)
     var id: String { "\(self)" }
@@ -84,7 +84,7 @@ enum Tray: Identifiable, Equatable {
             offline = false
             Buzz.on = state.settings["Tap buzz"] != "off"
             show()
-            if let key = path.last, state.applying(taps).company(key, at: now) == nil { path.removeLast() }
+            if let key = path.last, let s = shown, s.company(key, at: now) == nil, !s.agencies.contains(where: { $0.key == key }) { path.removeLast() }
         } catch is CancellationError {
         } catch { if turn > heard { offline = true } }
     }
@@ -151,7 +151,7 @@ enum Tray: Identifiable, Equatable {
             waiting = await box.waiting
             if !got.done.isEmpty || !got.refused.isEmpty || !got.bad.isEmpty {
                 settled += got.done.map { ($0, Date()) }
-                for t in got.refused where ["change", "answer", "note", "time", "ask"].contains(t.path) { tell("The Mac didn't take it: " + t.title) }
+                for t in got.refused where ["change", "okanswers", "note", "time", "ask"].contains(t.path) { tell("The Mac didn't take it: " + t.title) }
                 for t in got.late { tell("Didn't reach the Mac: " + t.title) }
                 for t in got.changed { tell("It changed, so it wasn't sent. Look again: " + t.title) }
                 for t in got.unsure { tell("No answer from the Mac, so check this one: " + t.title) }
@@ -185,18 +185,6 @@ enum Tray: Identifiable, Equatable {
         return image
     }
     func preload(_ pictures: [String: Image]) { cache.merge(pictures) { $1 } }
-}
-
-extension Image {
-    init?(data: Data) {
-        #if os(iOS)
-        guard let i = UIImage(data: data) else { return nil }
-        self.init(uiImage: i)
-        #else
-        guard let i = NSImage(data: data) else { return nil }
-        self.init(nsImage: i)
-        #endif
-    }
 }
 
 /// Reduce Motion, for the moves that aren't inside a view.

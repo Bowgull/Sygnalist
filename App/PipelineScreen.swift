@@ -26,7 +26,7 @@ struct PipelineList: View {
                 if hits.isEmpty { calm("Nothing by that name.") } else { rows(hits).padding(.top, 6) }
             } else {
                 Picks(all: all)
-                if store.pick == .all { trail(Trail(all, now: now)) } else {
+                if store.pick == .all { trail(Trail(all, agencies: state.agencies, now: now)) } else {
                     let l = all.filter(store.pick.takes)
                     if l.isEmpty { calm(store.pick == .mine ? "Nothing is on you right now." : "Nobody has said yes yet.") } else { rows(l).padding(.top, 6) }
                 }
@@ -56,10 +56,14 @@ struct PipelineList: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(leg.title).font(.rf(22, .heavy)).foregroundColor(leg.lit ? Look.lamp : Look.cream)
-                        Text("\(leg.companies.count)").font(.rf(17, .bold)).foregroundColor(Look.lilac)
+                        Text("\(leg.count)").font(.rf(17, .bold)).foregroundColor(Look.lilac)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                    rows(leg.companies)
+                    if !leg.companies.isEmpty { rows(leg.companies) }
+                    ForEach(leg.agencies) { a in
+                        if a.id != leg.agencies.first?.id { Rectangle().fill(Look.line).frame(height: 1) }
+                        AgencyRow(agency: a)
+                    }
                 }
                 .padding(.bottom, 14)
             }

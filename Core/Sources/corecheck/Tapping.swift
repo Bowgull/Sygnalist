@@ -47,8 +47,10 @@ func showsAtOnce() {
     same(one.needs.first { $0.id == people.id }?.people?.map { $0.state! }, ["queued", "ready"], "one person asked, the other still there")
     check(!s.applying([Tap.person(people, 0, add: false)!, Tap.person(people, 1, add: false)!], now: now).needs.contains { $0.id == people.id }, "nobody left: the card goes")
     check(!s.applying([Tap.invite(invite, accept: false)!], now: now).needs.contains { $0.id == invite.id }, "passed on")
-    let ans = s.applying([Tap.answer(maple, 2, "The first good week")!], now: now).needs.first { $0.id == maple.id }!
-    check(ans.blankAnswers == 0 && Tap.okAnswers(ans) == nil, "a new answer can't be approved before the Mac has it")
+    var sheet = Questions(maple); sheet.pick(4, "A friend"); sheet.type(6, "You kept the swim school")
+    let ans = s.applying([Tap.okAnswers(sheet)!], now: now).needs.first { $0.id == maple.id }!
+    check(ans.blankAnswers == 0 && ans.ok?.answers == true && ans.answers![3].a == "No" && ans.answers![3].guess == nil, "one yes takes every answer on the sheet, guesses too")
+    var again = Questions(ans); again.type(0, "5 years"); check(Tap.okAnswers(again) == nil, "the next yes waits until the Mac has these")
     let copper = s.company("copperwren", at: s.at)!
     let next = s.applying([.round(copper, .next)], now: now).company("copperwren", at: s.at)!
     same([next.number, next.rounds.count], [2, 2], "the number ticks up"); same(next.now, .open, "with no time yet")
@@ -139,6 +141,20 @@ func outbox() async {
         let box = Outbox(file: scratch())
         _ = try! await box.add(Tap.person(people, 0, add: true)!)
         same(await box.flush(to: mac.mac).changed.count, 1, "the list moved: he is told"); same(mac.got.count, 0, "nobody asked")
+    }
+    do { // Their questions: one yes, and only to the list he saw.
+        let m = state(fixture("today"))!, card = m.needs.first { $0.title == "Maplewhim" }!
+        var sheet = Questions(card); sheet.pick(4, "LinkedIn"); sheet.type(6, "Mine"); let tap = Tap.okAnswers(sheet)!
+        let mac = PretendMac(fixture("today")), file = scratch(), box = Outbox(file: file)
+        _ = try! await box.add(tap); same(await Outbox(file: file).waiting.first?.body["texts"], .list(sheet.texts), "the answers are written down")
+        mac.data = edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { var c = $0; if c["title"] as? String == "Maplewhim" { c["sha"] = ["pdf": "p", "answers": "other"] }; return c } }
+        same(await box.flush(to: mac.mac).changed.count, 1, "the form changed since: nothing goes"); same(mac.got.count, 0, "nothing at all")
+        mac.data = fixture("today"); _ = try! await box.add(Tap.okAnswers(sheet)!); mac.mood = .losesAnswer; _ = await box.flush(to: mac.mac)
+        mac.mood = .fine
+        mac.data = edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { var c = $0
+            if c["title"] as? String == "Maplewhim" { c["sha"] = ["pdf": "p", "answers": "new"]; c["ok"] = ["pdf": false, "answers": true]; c["answers"] = zip(card.answers!, sheet.texts).map { ["q": $0.q, "a": $1] } }; return c } }
+        same(await box.flush(to: mac.mac).done.count, 1, "it had landed: done"); same(mac.got.count, 1, "and not sent twice")
+        same(mac.got[0].body["texts"] as? [String], sheet.texts, "in the Mac's order"); same(mac.got[0].body["seen"] as? String, card.sha?.answers, "for that list")
     }
     do { // Open on a message: once, however he taps and whatever the line does.
         let m = state(fixture("messages"))!, card = m.needs.first { $0.who == "Owen Castlebury" }!
