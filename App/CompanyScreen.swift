@@ -15,7 +15,7 @@ struct CompanyPage: View {
             if c.number > 0 {
                 interview
                 // On the day, the prep and notes come straight after the clock. Any other day, what needs an answer does.
-                if c.now == .soon, let at = c.current?.at, Words.days(from: now, to: at) == 0 { kit; asks } else { asks; kit }
+                if c.now == .soon, let at = c.current?.at, Words.days(from: now, to: at) == 0 { kit; if !c.needs.isEmpty { Gap() }; asks } else { asks; kit }
                 earlier
             } else if c.needs.isEmpty, c.making == nil {
                 calm(c.step > 0 && !c.stage.isEmpty ? "Their move. " + (c.stage == "offer" ? "Offer" : c.stage == "confirmed" ? "Confirmed" : "Applied") + (c.at.map { " " + Words.since($0, now: now) + "." } ?? ".") : c.isTalk ? "Their move." : "Nothing to do here right now.")

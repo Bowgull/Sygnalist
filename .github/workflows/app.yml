@@ -57,6 +57,7 @@ jobs:
           python3 tools/shots.py run.xcresult shots
           python3 tools/shots.py still.xcresult shots
           grep AUDIT run.log > shots/audit.txt || true
+          cp run.log shots/
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with: { name: screens, path: shots, retention-days: 14 }

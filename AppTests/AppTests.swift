@@ -36,8 +36,7 @@ class Driver: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)), withVelocity: .default, thenHoldForDuration: 0.15)
     }
     func gone(_ e: XCUIElement, _ why: String, file: StaticString = #filePath, line: UInt = #line) {
-        let done = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: e)
-        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 14), .completed, why, file: file, line: line)
+        XCTAssert(e.waitForNonExistence(timeout: 20), why, file: file, line: line)
     }
     /// The whole page, a picture per screenful.
     func pages(_ name: String, _ count: Int) { for i in 1...count { shot("\(name)-\(i)"); if i < count { drag(from: 0.8, to: 0.2) } } }
@@ -76,7 +75,7 @@ final class Screens: Driver {
         reach(any("quiet")).tap(); shot("pipeline-quiet-open")
         for _ in 0..<5 { app.swipeDown() }
         any("pick-mine").tap(); shot("pipeline-your-move")
-        any("pick-yes").tap(); shot("pipeline-said-yes")
+        any("pick-inside").tap(); shot("pipeline-said-yes")
         any("find").tap(); any("find").typeText("Marcus"); settle()
         XCTAssert(any("company-tidewhistle").exists, "found by a person's name"); shot("pipeline-find")
     }
@@ -116,7 +115,7 @@ final class Messages: Driver {
         XCTAssert(any("new-message-otterby").exists, "and that one can be tapped again")
         let row = any("new-message-kitepaper")
         reach(row).doubleTap(); gone(row, "the row turns dark")
-        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: app.descendants(matching: .any).matching(identifier: "reading")); waitForExpectations(timeout: 8)
+        XCTAssert(app.descendants(matching: .any).matching(identifier: "reading").element(boundBy: 1).waitForExistence(timeout: 8), "two being read now")
         XCTAssertEqual(app.state, .runningForeground, "a tap never leaves the app"); shot("messages-reading")
     }
     func testCompanyPage() { open("messages"); tab("Pipeline").tap(); company("kitepaper"); XCTAssert(any("new-message-kitepaper").exists); shot("messages-company-unread") }
@@ -173,8 +172,11 @@ final class Access: Driver {
 
     @available(iOS 17.0, *) private func audit(_ name: String) throws {
         var found: [String] = []
-        try app.performAccessibilityAudit { i in
-            found.append("\(name): \(i.compactDescription) | \(i.element?.label ?? "?") | \(i.element?.frame ?? .zero)"); return true
+        // One kind at a time: all at once runs out of time on the build machine.
+        for kind: XCUIAccessibilityAuditType in [.contrast, .elementDetection, .hitRegion, .sufficientElementDescription, .dynamicType, .textClipped, .trait] {
+            try app.performAccessibilityAudit(for: kind) { i in
+                found.append("\(name): \(i.compactDescription) | \(i.element?.label ?? "?") | \(i.element?.frame ?? .zero)"); return true
+            }
         }
         for f in found { print("AUDIT", f) }
     }

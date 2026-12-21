@@ -81,6 +81,9 @@ enum Tray: Identifiable, Equatable {
             if let raw { land(state.landed(since: raw)) }
             raw = state
             settled.removeAll { $0.at < began }
+            #if os(iOS) && !TESTBUILD
+            if !frozen { Task { await Reminders.match(state) } }
+            #endif
             offline = false
             Buzz.on = state.settings["Tap buzz"] != "off"
             show()

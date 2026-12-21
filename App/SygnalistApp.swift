@@ -196,6 +196,7 @@ struct Strip: View {
                     if let t = s.weather.tempC { Text("\(Int(t.rounded()))°").font(.rf(15, .bold)).foregroundColor(Look.cream) }
                 }
                 .padding(.horizontal, 9).padding(.bottom, 2).frame(minHeight: 44).background(KeyFace(fill: Look.plate, lip: 4))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)      // it hangs beside the sign, which is a picture
                 .accessibilityElement(children: .ignore).accessibilityLabel([s.weather.kind, s.weather.tempC.map { "\(Int($0.rounded())) degrees" }].compactMap { $0 }.joined(separator: ", "))
             }
             Spacer()

@@ -179,6 +179,30 @@ func agencies() {
     let none = state(edited("today") { o in o["agencies"] = [["name": "No key"], 4, ["k": "agx", "name": "Bare"]] })!; same(none.agencies.map(\.name), ["Bare"], "a broken one doesn't lose the rest")
 }
 
+/// The widget's list is Today's list.
+func feed() {
+    let s = state(fixture("today"))!, now = s.at, lines = s.today(now: now).feed(now: now)
+    same(lines.map(\.title), ["Tidewhistle", "Priya Ramanand", "Maya Lindqvist", "Lottie Fernsby", "Desmond Pikeley", "Owen Castlebury", "Copperwren"] + lines.dropFirst(7).map(\.title), "the interview, then people")
+    same(lines[0].line, "Interview " + Words.when(s.next!.at, now: now), "says when"); same(lines[5].line, "New message, 4 min ago", "a message says so")
+    same(lines.count, 1 + s.today(now: now).sections().flatMap(\.items).count, "nothing is dropped"); check(lines.allSatisfy { !$0.title.isEmpty && !$0.line.isEmpty }, "and no line is blank")
+    for name in ["day", "messages"] { let x = state(fixture(name))!; check(x.today(now: x.at).feed(now: x.at).allSatisfy { !$0.title.isEmpty && !$0.line.isEmpty }, "nor on " + name) }
+    let clear = state(fixture("clear"))!; same(clear.today(now: clear.at).feed(now: clear.at), [], "nothing waiting, nothing listed")
+}
+
+/// The alerts the phone sets ahead for itself.
+func reminders() {
+    let s = state(fixture("today"))!, at = s.next!.at
+    let l = s.reminders(now: s.at)
+    same(l.map(\.title), ["Tidewhistle tomorrow", "Tidewhistle in 1 hour"], "the day before and the hour before"); same(l.map(\.at), [at - 86400, at - 3600], "on time")
+    check(l[0].text.hasSuffix(", with Marcus"), "with whom"); same(s.reminders(now: at - 7200).map(\.title), ["Tidewhistle in 1 hour"], "a missed one never rings late")
+    same(s.reminders(now: at - 60), [], "none once it is about to start"); same(Set(l.map(\.id)).count, 2, "each has its own name")
+    var ny = Calendar(identifier: .gregorian); ny.timeZone = TimeZone(identifier: "America/New_York")!
+    let moved = state(edited("today") { o in let ms = 1_919_955_600_000.0
+        var p = o["pipeline"] as! [String: Any]; p["stages"] = (p["stages"] as! [String: Any]).mapValues { v in (v as? [[String: Any]])?.map { r in var r = r; r["rounds"] = (r["rounds"] as? [[String: Any]])?.map { x in var x = x; if x["went"] as? Bool != true, x["at"] != nil { x["at"] = ms }; return x }; return r } ?? v }; o["pipeline"] = p })!
+    let night = moved.reminders(now: moved.at, ny).filter { $0.id.hasSuffix("-day") }
+    check(!night.isEmpty && night.allSatisfy { $0.at.timeIntervalSince1970 == 1_919_955_600 - 90_000 && ny.component(.hour, from: $0.at) == ny.component(.hour, from: Date(timeIntervalSince1970: 1_919_955_600)) }, "the same clock time the day before, whatever the clocks do")
+}
+
 /// A job that rules him out, and one that is gone.
 func ruledOut() {
     let s = state(fixture("today"))!, t = s.today(now: s.at)

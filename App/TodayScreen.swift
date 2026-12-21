@@ -60,6 +60,7 @@ struct FoldedRow: View {
     var title: String
     var line: String
     var tap: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         Button(action: tap) {
             Sheet(padding: 10) {
@@ -67,7 +68,7 @@ struct FoldedRow: View {
                     Logo(named: logo)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(title).font(.rf(17, .bold))
-                        if !line.isEmpty { Text(line).font(.rf(15)).foregroundColor(Look.brown).lineLimit(1) }
+                        if !line.isEmpty { Text(line).font(.rf(15)).foregroundColor(Look.brown).lineLimit(size.isAccessibilitySize ? 3 : 1) }
                     }
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     IconView(.next, size: 16).foregroundColor(Look.brown)

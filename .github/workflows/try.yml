@@ -9,7 +9,9 @@ concurrency: { group: try, cancel-in-progress: true }
 
 jobs:
   try:
-    runs-on: macos-26
+    # Both queues: GitHub sometimes has no free Mac in one of them.
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -23,7 +25,7 @@ jobs:
           sh tools/pack.sh
           strings -a build/Build/Products/Release-iphoneos/Sygnalist.app/Sygnalist | grep -q "Test alert rings at"
       - uses: actions/upload-artifact@v7
-        with: { name: Sygnalist-test-unsigned, path: Sygnalist.ipa, retention-days: 30 }
+        with: { name: "Sygnalist-test-unsigned-${{ matrix.mac }}", path: Sygnalist.ipa, retention-days: 30 }
       - name: Pick a phone
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c '
@@ -44,4 +46,4 @@ jobs:
         run: python3 tools/shots.py run.xcresult shots
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        with: { name: test-screens, path: shots, retention-days: 14 }
+        with: { name: "test-screens-${{ matrix.mac }}", path: shots, retention-days: 14 }
