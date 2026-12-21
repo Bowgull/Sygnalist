@@ -1,0 +1,84 @@
+name: app
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Which Mac. Intel is a separate queue, for when the Apple chip one is stuck.
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-26-intel]
+permissions:
+  contents: read
+concurrency: { group: app, cancel-in-progress: true }
+
+jobs:
+  core:
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: cd Core && swift run corecheck
+
+  screens:
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: xcodebuild -version && brew install xcodegen && xcodegen
+      - name: Pick a phone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          phones = [(r, d["udid"]) for r, l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if d["name"] == "iPhone 17"]
+          print(max(phones, key=lambda p: [int(n) for n in p[0].rsplit("iOS-", 1)[1].split("-")])[1])')
+          echo "PHONE=$id" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+      - name: Build
+        run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build | xcbeautify --renderer github-actions
+      - name: Drive the app
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -skip-testing:AppTests/Still -resultBundlePath run.xcresult | tee run.log | xcbeautify --renderer github-actions
+      - name: Again with Reduce Motion
+        if: always()
+        run: |
+          set -o pipefail
+          xcrun simctl spawn "$PHONE" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Still -resultBundlePath still.xcresult | xcbeautify --renderer github-actions
+      - name: Pictures
+        if: always()
+        run: |
+          python3 tools/shots.py run.xcresult shots
+          python3 tools/shots.py still.xcresult shots
+          grep AUDIT run.log > shots/audit.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screens, path: shots, retention-days: 14 }
+
+  ipa:
+    needs: [core, screens]
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: brew install xcodegen && xcodegen
+      - run: set -o pipefail; xcodebuild build -scheme Sygnalist -configuration Release -destination generic/platform=iOS -derivedDataPath build | xcbeautify --renderer github-actions
+      - name: Pack it, unsigned
+        run: |
+          app=build/Build/Products/Release-iphoneos/Sygnalist.app
+          find "$app" -type f | sort
+          # None of the made-up data, and no address.
+          for f in Fixtures/*.json Fixtures/*.png Fixtures/logos/*.png; do
+            if find "$app" -name "$(basename "$f")" | grep .; then echo "made-up data in the real app"; exit 1; fi
+          done
+          test -z "$(/usr/libexec/PlistBuddy -c 'Print :MacAddress' "$app/Info.plist")"
+          if strings -a "$app/Sygnalist" | grep -iE 'ts\.net|mac\.example|Users/[a-z]+/projects'; then echo "an address in the app"; exit 1; fi
+          mkdir -p Payload && cp -R "$app" Payload/ && zip -qr Sygnalist.ipa Payload && ls -la Sygnalist.ipa
+      - uses: actions/upload-artifact@v7
+        with: { name: Sygnalist-unsigned, path: Sygnalist.ipa, retention-days: 30 }

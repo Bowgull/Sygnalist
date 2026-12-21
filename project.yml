@@ -1,0 +1,51 @@
+name: Sygnalist
+options:
+  bundleIdPrefix: com.bowgull
+  deploymentTarget: { iOS: "16.4" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+packages:
+  SygnalistCore: { path: Core }
+targets:
+  Sygnalist:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      # Made-up data. The settings below keep it out of the real build.
+      - { path: Fixtures, buildPhase: resources }
+    dependencies: [{ package: SygnalistCore, product: SygnalistCore }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bowgull.sygnalist
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Release: { EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/Fixtures/* $(SRCROOT)/Fixtures/logos/*" }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Sygnalist
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Empty here for good. tools/add-address.sh fills it in on his own Mac.
+        MacAddress: ""
+        UILaunchScreen: { }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+  AppTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [AppTests]
+    dependencies: [{ target: Sygnalist }]
+    settings:
+      base: { PRODUCT_BUNDLE_IDENTIFIER: com.bowgull.sygnalist.tests, GENERATE_INFOPLIST_FILE: "YES" }
+schemes:
+  Sygnalist:
+    build: { targets: { Sygnalist: all, AppTests: [test] } }
+    test: { config: Debug, targets: [AppTests] }

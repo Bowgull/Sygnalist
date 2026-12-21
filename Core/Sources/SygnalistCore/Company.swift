@@ -90,16 +90,18 @@ extension MacState {
     /// One company's page. A card can be about a company that isn't in the pipeline yet: its page still opens.
     public func company(_ key: String, at time: Date = Date()) -> Company? {
         if let c = companies(at: time).first(where: { $0.key == key }) { return c }
-        guard let card = needs.first(where: { $0.companyKey == key }) else { return nil }
-        var c = company(key, card.companyName, time)
-        c.role = card.role ?? ""; c.logo = card.logo
+        // Nor does it close while the Mac has that card.
+        let card = needs.first { $0.companyKey == key }, making = preparing.first { Company.key($0.company) == key }
+        guard let name = card?.companyName ?? making?.company else { return nil }
+        var c = company(key, name, time)
+        c.role = card?.role ?? ""; c.logo = card?.logo ?? making?.logo
         return c
     }
 
     private func company(_ key: String, _ name: String, _ time: Date) -> Company {
         Company(key: key, name: name, role: "", logo: nil, at: nil, stage: "", row: nil,
                 needs: MacState.ranked(needs.filter { $0.companyKey == key }), folk: folk.filter { $0.home == key }, letters: letters.filter { $0.co == key },
-                making: preparing.first { Company.key($0.title) == key }, rounds: [])
+                making: preparing.first { Company.key($0.company) == key }, rounds: [])
     }
 }
 

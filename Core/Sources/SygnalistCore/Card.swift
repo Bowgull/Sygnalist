@@ -72,13 +72,16 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
     public var coName: String?
     public var home: String?             // the company's key: its page in the pipeline
     public var pick: Int?                // how many of the people he may still add
+    public var unread: Bool?             // a message nobody has read for him yet
+    public var note: String?             // why the Mac could not
+    public var at: Double?               // when an unread message came, in ms
     public var role: String?             // not sent by the Mac: filled in from the same job in the pipeline
 
     public var kind: Kind { Kind(word) }
 
     enum CodingKeys: String, CodingKey {
         case id, title, line, word = "kind", url, logo, co, draft, wrote, to, from, via, send, people, pdf, answers, gaps
-        case ok, sha, account, noLink, computer, apply, who, coName, home, pick, role
+        case ok, sha, account, noLink, computer, apply, who, coName, home, pick, role, unread, note, at
     }
 
     public init(from decoder: Decoder) throws {
@@ -113,11 +116,36 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
         home = c.soft(String.self, .home).nonEmpty
         pick = c.soft(Int.self, .pick)
         role = c.soft(String.self, .role).nonEmpty
+        unread = c.soft(Bool.self, .unread)
+        note = c.soft(String.self, .note).nonEmpty
+        at = c.soft(Double.self, .at)
     }
 
     /// The company, by name and by key, whichever the Mac gave.
     public var companyName: String { coName ?? title }
     public var companyKey: String { home ?? co ?? Company.key(companyName) }
+    /// What a message card offers. The app and the widget both ask here.
+    public enum TalkStep: Equatable, Sendable {
+        case unread(why: String?)    // nobody has read it yet: a slim row, and a tap sends the Mac to. Why is what went wrong last time.
+        case approve                 // an answer waits for his yes
+        case sending
+        case write                   // no answer, and nothing for the Mac to read: he can write one
+    }
+    public var talkStep: TalkStep? {
+        guard [.reply, .accepted, .followup].contains(kind) else { return nil }
+        if send?.isBusy == true { return .sending }
+        if draft?.trimmed != nil { return .approve }
+        return unread == true ? .unread(why: note) : .write
+    }
+    /// "New message, 4 min ago"
+    public func newMessage(_ now: Date) -> String {
+        "New message" + (at.flatMap { $0 > 0 ? ", " + Words.minutes(Date(timeIntervalSince1970: $0 / 1000), now: now) : nil } ?? "")
+    }
+    /// For opening it himself. Https only.
+    public var page: URL? {
+        guard let url = url.flatMap(URL.init(string:)), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
+        return url
+    }
     /// Someone is waiting to hear from him.
     public var isFromAPerson: Bool { [.reply, .accepted, .invite].contains(kind) }
 }

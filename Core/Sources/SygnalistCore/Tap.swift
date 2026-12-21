@@ -71,8 +71,13 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public static func skip(_ job: Job) -> Tap { Tap("skip", ["id": .text(job.id)], title: "Skip " + job.company) }
     /// Sends the message exactly as he read it. Nil when there is none to send.
     public static func approve(_ card: Card, at: Date = Date()) -> Tap? {
-        guard let draft = card.draft, card.send?.isBusy != true else { return nil }
+        guard card.talkStep == .approve, let draft = card.draft else { return nil }
         return Tap("approve", ["id": .text(card.id)], title: "Message to " + (card.who ?? card.title), saw: draft, undo: true, at: at)
+    }
+    /// A tap on a new message: the Mac reads the message and drafts an answer. Sends nothing to anyone.
+    public static func open(_ card: Card) -> Tap? {
+        guard case .unread? = card.talkStep else { return nil }
+        return Tap("retry", ["id": .text(card.id)], title: "Open the message from " + (card.who ?? card.title))
     }
     public static func change(_ card: Card, to text: String) -> Tap? {
         clean(text, 1500).map { Tap("change", ["id": .text(card.id), "text": .text($0)], title: "Change for " + card.title) }

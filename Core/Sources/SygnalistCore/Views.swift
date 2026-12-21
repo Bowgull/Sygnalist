@@ -7,6 +7,7 @@ public struct Today: Equatable, Sendable {
     /// It is today: the clock shows.
     public var isInterviewDay = false
     // Then what waits, a real person first.
+    public var reading: [Making] = []    // a new message he opened, the Mac is on it
     public var people: [Card] = []       // reply, accepted, invite
     public var after: [Company] = []     // an interview just ended: how did it go?
     public var prep: [Card] = []
@@ -22,8 +23,45 @@ public struct Today: Equatable, Sendable {
     public var applied = 0
     public var confirmed = 0
 
+    public init() {}
     public var waiting: Int { people.count + after.count + prep.count + followUps.count + toAdd.count + other.count + ready.count + check.count + own.count }
-    public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && jobs.isEmpty }
+    public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && reading.isEmpty && jobs.isEmpty }
+
+    /// One row or card of the list.
+    public enum Item: Equatable, Identifiable, Sendable {
+        case reading(Making), card(Card), after(Company), landed(Card), sending(Card), making(Making), job(Job)
+        public var id: String {
+            switch self {
+            case .reading(let m), .making(let m): return "making " + m.id
+            case .card(let c), .sending(let c): return "card " + c.id
+            case .landed(let c): return "landed " + c.id
+            case .after(let c): return "after " + c.key
+            case .job(let j): return "job " + j.id
+            }
+        }
+    }
+    public struct Section: Equatable, Identifiable, Sendable {
+        public var title: String
+        public var items: [Item]
+        public var count: Int
+        public var id: String { title }
+    }
+    /// The whole order of Today under the interview, and the only place it is decided. The screen just draws it.
+    /// - Parameter landed: applications that went out moments ago.
+    public func sections(landed: [Card] = []) -> [Section] {
+        func section(_ title: String, _ items: [Item], waiting: Int? = nil) -> Section { Section(title: title, items: items, count: waiting ?? items.count) }
+        return [
+            section("Needs you", reading.map(Item.reading) + people.map(Item.card) + after.map(Item.after)),
+            section("Prep", prep.map(Item.card)),
+            section("People", (followUps + toAdd).map(Item.card)),
+            section("Also", other.map(Item.card)),
+            section("Ready to apply", ready.map(Item.card)),
+            section("Resumes to check", check.map(Item.card)),
+            section("Yours to send", own.map(Item.card)),
+            section("Working on it", landed.map(Item.landed) + sending.map(Item.sending) + making.map(Item.making), waiting: sending.count + making.count),
+            section("New jobs", jobs.map(Item.job)),
+        ].filter { !$0.items.isEmpty }
+    }
 }
 
 extension MacState {
@@ -66,7 +104,8 @@ extension MacState {
                 }
             }
         }
-        t.making = preparing
+        t.reading = preparing.filter { $0.read == true && !$0.hasFailed }
+        t.making = preparing.filter { $0.read != true || $0.hasFailed }
         t.jobs = fresh
         t.applied = pipeline.counts["applied"] ?? 0
         t.confirmed = pipeline.counts["confirmed"] ?? 0
@@ -132,7 +171,11 @@ extension MacState {
             guard let i else { return }
             if what == "accept" { needs[i].send = .init(state: "queued") } else { needs.remove(at: i) }
         case "retry":
-            if let p = preparing.firstIndex(where: { $0.id == t.about }) { preparing[p].status = "queued"; preparing[p].error = nil }
+            // Open on a message: the card moves to what the Mac is working on, as it will there.
+            if let i {
+                let c = needs.remove(at: i)
+                preparing.append(Making(id: c.id, title: c.title, kind: c.word, status: "queued", logo: c.logo, read: c.unread))
+            } else if let p = preparing.firstIndex(where: { $0.id == t.about }) { preparing[p].status = "queued"; preparing[p].error = nil }
         case "ask":
             talks[Company.key(t.company ?? ""), default: []].append(TalkRow(who: "you", text: t.text("text") ?? "", at: t.at.timeIntervalSince1970 * 1000, on: t.about))
         case "settings": if let k = t.text("key") { settings[k] = t.text("value") }
@@ -146,7 +189,7 @@ extension MacState {
         if what == "off" {
             for stage in pipeline.stages.keys { pipeline.stages[stage]!.removeAll { Company.key($0.company) == key } }
             needs.removeAll { $0.companyKey == key }
-            preparing.removeAll { Company.key($0.title) == key }
+            preparing.removeAll { Company.key($0.company) == key }
             if let n = next, Company.key(n.company) == key { next = nil }
             return
         }

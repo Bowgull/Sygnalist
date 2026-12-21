@@ -100,7 +100,7 @@ func outbox() async {
         let mac = PretendMac(fixture("today")), box = Outbox(file: scratch())
         _ = try! await box.add(Tap.approve(reply)!)
         same(await box.flush(to: mac.mac).done.count, 0, "ten seconds to take it back"); same(mac.got.count, 0, "nothing sent")
-        mac.data = edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { var c = $0; if c["kind"] as? String == "reply" { c["draft"] = "Something else" }; return c } }
+        mac.data = edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { var c = $0; if c["wrote"] != nil { c["draft"] = "Something else" }; return c } }
         let news = await box.flush(to: mac.mac, now: after(11))
         same(news.changed.map(\.path), ["approve"], "the message changed: he is told"); same(mac.got.count, 0, "and it was not sent")
         _ = try! await box.add(Tap.approve(reply)!)
@@ -139,6 +139,17 @@ func outbox() async {
         let box = Outbox(file: scratch())
         _ = try! await box.add(Tap.person(people, 0, add: true)!)
         same(await box.flush(to: mac.mac).changed.count, 1, "the list moved: he is told"); same(mac.got.count, 0, "nobody asked")
+    }
+    do { // Open on a message: once, however he taps and whatever the line does.
+        let m = state(fixture("messages"))!, card = m.needs.first { $0.who == "Owen Castlebury" }!
+        let mac = PretendMac(fixture("messages")), file = scratch(), box = Outbox(file: file)
+        _ = try! await box.add(Tap.open(card)!); same(try! await box.add(Tap.open(card)!), false, "a double tap is one")
+        mac.mood = .offline; _ = await box.flush(to: mac.mac); same(await Outbox(file: file).waiting.count, 1, "a dead line keeps it")
+        mac.mood = .losesAnswer; _ = await box.flush(to: mac.mac)
+        mac.mood = .says(409)                                   // the Mac is already reading it
+        let news = await Outbox(file: file).flush(to: mac.mac)
+        same([news.done.count, news.bad.count], [1, 0], "a no to the second try is fine"); same(Set(mac.got.map(\.mark)).count, 1, "one mark")
+        same(mac.got[0].path, "retry", "to the Mac"); same(mac.got[0].body["id"] as? String, card.id, "for that card")
     }
     do { // A question he asked is not asked twice.
         let mac = PretendMac(fixture("today")), file = scratch(), box = Outbox(file: file), tap = Tap.ask("Is it remote?", card: nil, company: "Fernhollow")!

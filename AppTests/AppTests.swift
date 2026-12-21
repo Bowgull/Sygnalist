@@ -1,0 +1,168 @@
+import XCTest
+
+/// Drives the real app on made-up data and takes a picture of every screen.
+class Driver: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
+
+    func open(_ fixture: String?, _ more: [String] = []) {
+        app.launchArguments = (fixture.map { ["-fixture", $0] } ?? []) + more
+        app.launchEnvironment["TZ"] = "America/New_York"
+        app.launch()
+        if fixture != nil { XCTAssert(tab("Today").waitForExistence(timeout: 20)); settle() }
+    }
+    func shot(_ name: String) {
+        settle()
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+    func settle() { Thread.sleep(forTimeInterval: 0.7) }
+    func tab(_ name: String) -> XCUIElement { app.buttons["tab-" + name] }
+    func any(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
+
+    /// Scrolls until it is on screen and clear of the strip and the tabs.
+    @discardableResult func reach(_ e: XCUIElement, up: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let h = app.frame.height
+        for _ in 0..<30 {
+            if e.exists, e.isHittable, e.frame.midY > h * 0.16, e.frame.midY < h * 0.84 { return e }
+            let down = e.exists ? e.frame.midY > h * 0.5 : !up
+            drag(from: down ? 0.7 : 0.35, to: down ? 0.35 : 0.7)
+        }
+        XCTFail("never got to \(e)", file: file, line: line)
+        return e
+    }
+    func drag(from a: CGFloat, to b: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)), withVelocity: .default, thenHoldForDuration: 0.15)
+    }
+    func gone(_ e: XCUIElement, _ why: String, file: StaticString = #filePath, line: UInt = #line) {
+        let done = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: e)
+        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 14), .completed, why, file: file, line: line)
+    }
+    /// The whole page, a picture per screenful.
+    func pages(_ name: String, _ count: Int) { for i in 1...count { shot("\(name)-\(i)"); if i < count { drag(from: 0.8, to: 0.2) } } }
+    func company(_ key: String) { reach(any("company-" + key)).tap(); XCTAssert(any("back").waitForExistence(timeout: 5)) }
+}
+
+final class Screens: Driver {
+    func testToday() { open("today"); pages("today", 7) }
+    func testInterviewDay() { open("day"); XCTAssert(text("Join").exists); shot("today-interview-day") }
+    func testClear() { open("clear"); XCTAssert(text("You're clear.").exists); shot("today-clear") }
+    func testPipeline() {
+        open("today"); app.swipeLeft(); settle()
+        XCTAssert(tab("Pipeline").isSelected, "a swipe goes between the two")
+        pages("pipeline", 4)
+        reach(any("quiet")).tap(); shot("pipeline-quiet-open")
+        for _ in 0..<5 { app.swipeDown() }
+        any("pick-mine").tap(); shot("pipeline-your-move")
+        any("pick-yes").tap(); shot("pipeline-said-yes")
+        any("find").tap(); any("find").typeText("Marcus"); settle()
+        XCTAssert(any("company-tidewhistle").exists, "found by a person's name"); shot("pipeline-find")
+    }
+    func testCompany() {
+        open("today"); tab("Pipeline").tap(); settle()
+        company("tidewhistle"); pages("company-interview", 4)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        gone(any("back"), "the swipe from the edge goes back")
+        company("copperwren"); shot("company-how-did-it-go")
+        any("back").tap()
+        company("maplewhim"); pages("company-resume", 3); any("back").tap()
+        company("fernhollow"); shot("company-their-move")
+    }
+    func testInterviewDayCompany() { open("day"); tab("Pipeline").tap(); company("tidewhistle"); pages("company-interview-day", 2) }
+    func testTrays() {
+        open("today")
+        reach(app.buttons["Change"].firstMatch).tap(); XCTAssert(any("edit").waitForExistence(timeout: 5)); shot("tray-change")
+        app.buttons["Cancel"].tap(); gone(any("edit"), "cancel closes it")
+        reach(any("resume-maplewhim")).tap(); settle(); shot("resume-open")
+        reach(text("Read the resume")).tap(); XCTAssert(any("close").waitForExistence(timeout: 5)); shot("tray-resume"); any("close").tap(); gone(any("close"), "close closes it")
+        reach(app.buttons["Change the resume"]).tap(); XCTAssert(any("say").waitForExistence(timeout: 5)); shot("tray-ask")
+    }
+    func testFirstRun() {
+        open(nil, ["-mac", ""])
+        XCTAssert(any("address").waitForExistence(timeout: 20)); shot("first-run")
+        any("address").tap(); any("address").typeText("not an address\n"); XCTAssert(text("That isn't a full address.").waitForExistence(timeout: 3)); shot("first-run-wrong")
+    }
+}
+
+/// A message from someone: unread, being read, back with an answer, or not readable with the reason.
+final class Messages: Driver {
+    func testEveryState() {
+        open("messages"); pages("messages", 3)
+        for _ in 0..<4 { app.swipeDown() }
+        XCTAssert(text("Chrome was off").exists, "the reason is on the card")
+        XCTAssertEqual(app.buttons.matching(identifier: "approve").count, 1, "only the one with an answer can be approved")
+        XCTAssert(any("new-message-otterby").exists, "and that one can be tapped again")
+        let row = any("new-message-kitepaper")
+        reach(row).doubleTap(); gone(row, "the row turns dark")
+        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: app.descendants(matching: .any).matching(identifier: "reading")); waitForExpectations(timeout: 8)
+        XCTAssertEqual(app.state, .runningForeground, "a tap never leaves the app"); shot("messages-reading")
+    }
+    func testCompanyPage() { open("messages"); tab("Pipeline").tap(); company("kitepaper"); XCTAssert(any("new-message-kitepaper").exists); shot("messages-company-unread") }
+    func testApproveAndUndo() {
+        open("messages")
+        reach(any("approve")).tap()
+        XCTAssert(any("undo").waitForExistence(timeout: 3)); shot("messages-approve-countdown")
+        any("undo").tap(); XCTAssert(any("approve").waitForExistence(timeout: 3), "undo puts the key back")
+        any("approve").tap(); gone(any("undo"), "it goes after ten seconds"); shot("messages-sending")
+    }
+}
+
+/// No tap is lost and none is sent twice, in the real app.
+final class Taps: Driver {
+    func testSkip() {
+        open("today"); let skip = any("skip-21dd55ff53")
+        reach(skip).doubleTap(); gone(skip, "gone after one tap"); XCTAssertFalse(text("wasn't sent").exists)
+        reach(any("make-1d269f31bf")).tap(); gone(any("make-1d269f31bf"), "it moves to what the Mac is working on")
+        reach(text("Quillfox"), up: true); shot("taps-making")
+    }
+    /// Offline, tapped, killed, opened again with the Mac back: the tap goes.
+    func testKilledOffline() {
+        open("today", ["-mood", "offline"])
+        let skip = any("skip-21dd55ff53"); reach(skip).tap(); gone(skip, "gone at once, even with no line"); settle()
+        app.terminate()
+        open("today", ["-keep", "YES", "-mood", "offline"]); reach(any("skip-1d269f31bf")); XCTAssertFalse(skip.exists, "still waiting to go after the app was killed")
+        app.terminate()
+        open("today", ["-keep", "YES"]); reach(any("skip-1d269f31bf")); XCTAssertFalse(skip.exists, "and it went")
+        app.terminate()
+        open("today", ["-keep", "YES"]); XCTAssert(reach(skip).exists, "nothing is left over to send again")
+    }
+    func testResumeToSending() {
+        open("today")
+        reach(any("resume-maplewhim")).tap()
+        XCTAssertFalse(any("send-application").exists && any("send-application").isEnabled, "nothing goes before both yeses")
+        reach(any("approve-resume")).tap(); gone(any("approve-resume"), "approved")
+        shot("resume-approved")
+    }
+}
+
+/// Very big text, and Apple's own check of every screen.
+final class Access: Driver {
+    let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    func testBigToday() { open("today", big); pages("big-today", 5) }
+    func testBigResume() { open("today", big); reach(any("resume-maplewhim")).tap(); settle(); pages("big-resume", 3) }
+    func testBigCompany() { open("today", big); tab("Pipeline").tap(); settle(); shot("big-pipeline"); company("tidewhistle"); pages("big-company", 3) }
+
+    @available(iOS 17.0, *) private func audit(_ name: String) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit { i in
+            found.append("\(name): \(i.compactDescription) | \(i.element?.label ?? "?") | \(i.element?.frame ?? .zero)"); return true
+        }
+        for f in found { print("AUDIT", f) }
+    }
+    func testAudit() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("needs iOS 17") }
+        open("today"); try audit("today"); drag(from: 0.8, to: 0.2); try audit("today 2")
+        tab("Pipeline").tap(); settle(); try audit("pipeline"); company("tidewhistle"); try audit("company")
+    }
+}
+
+/// Run on its own with Reduce Motion on.
+final class Still: Driver {
+    func testReduceMotion() {
+        XCTAssert(UIAccessibility.isReduceMotionEnabled, "Reduce Motion isn't on, so this proves nothing")
+        open("today"); shot("still-today")
+        reach(any("resume-maplewhim")).tap(); settle(); shot("still-resume")
+        tab("Pipeline").tap(); settle(); shot("still-pipeline")
+    }
+}

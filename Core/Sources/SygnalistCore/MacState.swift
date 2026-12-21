@@ -293,6 +293,16 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
     public var error: String?
     public var logo: String?
 
+    /// A new message he tapped: it stays where he tapped it, not with the Mac's own work.
+    public var read: Bool?
+    public var person: String { String(title.components(separatedBy: " · ")[0].split(separator: ",")[0]) }
+
+    /// "Pat Example · Company" and "Pat Example, Company" are about the company.
+    public var company: String {
+        if let r = title.range(of: " · ") { return String(title[r.upperBound...]) }
+        if ["reply", "accepted", "invite"].contains(kind), let r = title.range(of: ", ") { return String(title[r.upperBound...]) }
+        return title
+    }
     public var isMaking: Bool { status == "preparing" }
     public var hasFailed: Bool { status == "failed" }
     /// "Making your resume"

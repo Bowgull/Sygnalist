@@ -30,6 +30,13 @@ and the keys of `talks` are all this.
 
 **A card**: `id`, `title`, `line`, `kind`, `url`, `logo`, `co`, `home`, `who` (the person, or empty), `coName`. Then by kind:
 - `reply`, `accepted`, `followup`: `draft`, `wrote`, `to`, `from`, `via`, `send{state, error}`
+  - **A message starts unread.** `kind` reply, `line` "Messaged you on LinkedIn", `unread: true`, `at` (when it came, ms, may be
+    missing), no `draft`, no `wrote`. The phone shows a slim row, and a tap on it posts `retry {id}`: the Mac reads the
+    conversation and drafts an answer. While it does, the card is in `preparing` with `read: true` (queued, then preparing) and
+    stays where he tapped it. It comes back with `wrote` and `draft`, and Approve. If it couldn't be read the card stays in
+    `needs`, still `unread`, with the reason in `note`, and the row works again.
+  - No `draft`, no Approve, ever. Change writes one by hand. `url` (https only) is for opening it himself, behind "...".
+  - An `accepted` card may have no `wrote`.
 - `invite`: `send{state, error}`
 - `people`: `people[]` of `name`, `title`, `url`, `why`, `note`, `state` (ready, queued, sending, sent, failed, no), `error`; and `pick`
 - `resume`: `pdf`, `answers[]` of `q` `a`, `gaps[]`, `ok{pdf, answers}`, `sha{pdf, answers}`, `account`, `noLink`,
@@ -59,7 +66,8 @@ At most 8192 bytes of JSON.
 | Path | Body |
 |---|---|
 | `apply` (make a resume), `skip` | `{"id"}` |
-| `approve`, `applyforme`, `atcomputer`, `retry` | `{"id"}` |
+| `approve`, `applyforme`, `atcomputer` | `{"id"}` |
+| `retry` | `{"id"}`: something the Mac couldn't make, or an unread message |
 | `okresume`, `okanswers` | `{"id", "seen"}`: `seen` is the card's `sha`, so a yes only counts for what he saw |
 | `answer` | `{"id", "i", "text"}` |
 | `change` | `{"id", "text"}` |

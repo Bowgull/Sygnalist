@@ -52,6 +52,11 @@ public enum Words {
         if d == 1 { return "yesterday" }
         return d < 14 ? "\(d) days" : d < 60 ? "\(d / 7) weeks" : "\(d / 30) months"
     }
+    /// "4 min ago", "3 h ago", then days
+    public static func minutes(_ at: Date, now: Date, _ cal: Calendar = .current) -> String {
+        let m = max(0, Int(now.timeIntervalSince(at) / 60))
+        return m < 1 ? "just now" : m < 60 ? "\(m) min ago" : m < 1440 ? "\(m / 60) h ago" : since(at, now: now, cal)
+    }
     /// "5 days ago"
     public static func since(_ at: Date, now: Date, _ cal: Calendar = .current) -> String {
         ago(at, now: now, cal) + (days(from: at, to: now, cal) < 2 ? "" : " ago")

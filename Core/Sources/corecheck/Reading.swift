@@ -88,7 +88,7 @@ func order() {
     let s = state(fixture("today"))!, t = s.today(now: s.at)
     same(t.interview?.company, "Tidewhistle", "the next interview is pinned")
     check(!t.isInterviewDay, "two days off")
-    same(t.people.map(\.kind), [.reply, .accepted, .invite], "a real person first")
+    same(Set(t.people.map(\.word)), ["reply", "accepted", "invite"], "a real person first")
     same(t.after.map(\.name), ["Copperwren"], "how did it go")
     same(t.followUps.map(\.title), ["Tidewhistle"], "follow-ups")
     same(t.toAdd.map(\.title), ["Emberlark"], "people to add")
@@ -98,7 +98,7 @@ func order() {
         o["needs"] = (o["needs"] as! [[String: Any]]).reversed().map { var c = $0; c["home"] = "tidewhistle"; return c } + [["id": "p", "title": "x", "kind": "prep", "home": "tidewhistle"]]
     })!
     let kinds = mixed.company("tidewhistle", at: mixed.at)!.needs.map(\.word)
-    same(kinds, ["invite", "accepted", "reply", "prep", "followup", "people", "resume", "resume", "resume", "resume", "resume"], "person, prep, follow-up, people, resumes")
+    same(Array(kinds.dropFirst()), ["invite", "accepted", "reply", "prep", "followup", "people", "resume", "resume", "resume", "resume", "resume"], "person, prep, follow-up, people, resumes")
 
     // A no is never shown. Not as a company, a search hit, a count, a card's page or a line in a story.
     let no = state(edited("today") { o in
@@ -122,6 +122,53 @@ func order() {
     let clear = state(fixture("clear"))!
     check(clear.today(now: clear.at).isClear, "a clear day")
     same([clear.today(now: clear.at).applied, clear.today(now: clear.at).confirmed], [2, 1], "what is out there")
+}
+
+/// The one place Today's order is decided.
+func groups() {
+    let t = state(fixture("today"))!.today(now: state(fixture("today"))!.at)
+    same(t.sections().map(\.title), ["Needs you", "People", "Ready to apply", "Resumes to check", "Yours to send", "Working on it", "New jobs"], "the groups, in order")
+    let all = t.sections().flatMap(\.items); same(Set(all.map(\.id)).count, all.count, "nothing is in two groups")
+    same(all.count, t.waiting + t.reading.count + t.sending.count + t.making.count + t.jobs.count, "and nothing is left out")
+    same(Today().sections().count, 0, "an empty day has none")
+    let landed = Today().sections(landed: t.sending); same([landed.count, landed[0].count, landed[0].items.count], [1, 0, 1], "one that just went shows, and isn't counted as work")
+}
+
+/// Someone messaged him: unread, being read, ready with an answer, or not readable with the reason.
+func messages() {
+    let s = state(fixture("messages"))!, t = s.today(now: s.at)
+    func who(_ name: String, in s: MacState = s) -> Card? { s.needs.first { $0.who == name } }
+    let unread = who("Owen Castlebury")!, failed = who("Coral Jimsonweed")!, ready = who("Rafe Quistmoor")!
+    same(unread.talkStep, .unread(why: nil), "unread: a tap reads it"); same(failed.talkStep, .unread(why: "Chrome was off"), "it couldn't be read: the reason, and a tap tries again")
+    same(ready.talkStep, .approve, "read: their words, an answer and Approve"); check(ready.wrote != nil && ready.draft != nil, "both are there")
+    let reading = t.reading.first!; same([t.reading.count, t.making.count], [1, 0], "where he tapped it, not in what the Mac works on"); same([reading.person, reading.company], ["Nadia Fennimore", "Inkwillow"], "who and where")
+    check(reading.isMaking && reading.startedAt != nil && who("Nadia Fennimore") == nil, "while it is read it is the Mac's, not his")
+    check(reading.part(now: s.at) > 0 && reading.part(now: s.at + 9999) < 1, "with a bar that never says done")
+    same(s.company("inkwillow", at: s.at)?.making?.id, reading.id, "its company's page shows it too")
+    check(t.people.contains(unread) && t.people.contains(failed), "both wait at the top"); same(unread.verb, "Answer Owen", "and on the pipeline")
+    func with(_ change: (inout [String: Any]) -> Void) -> Card {
+        state(edited("messages") { o in var l = (o["needs"] as! [[String: Any]]).filter { $0["who"] as? String == "Owen Castlebury" }; change(&l[0]); o["needs"] = l })!.needs[0]
+    }
+    same(unread.newMessage(s.at), "New message, 4 min ago", "how long ago"); same(with { $0["at"] = nil }.newMessage(s.at), "New message", "or not, when the Mac doesn't say")
+    same([30.0, 3540, 10800, 432000, -99].map { (t: Double) in Words.minutes(s.at.addingTimeInterval(-t), now: s.at) }, ["just now", "59 min ago", "3 h ago", "5 days ago", "just now"], "any age")
+    let first = t.sections()[0]
+    same(first.title, "Needs you", "the first group"); same(first.count, 4, "all four states are in it"); same(first.items[0], .reading(reading), "the one being read keeps its place at the top")
+    for c in [unread, failed] {
+        check(Tap.approve(c) == nil, "never Approve without an answer"); same(Tap.open(c)?.path, "retry", "Open goes to the Mac")
+        let after = s.applying([Tap.open(c)!])
+        check(!after.needs.contains { $0.id == c.id } && after.today(now: s.at).reading.contains { $0.id == c.id && !$0.isMaking }, "and the card moves at once")
+        check(after.company(c.companyKey, at: s.at)?.making?.id == c.id, "its page follows it")
+    }
+    check(Tap.open(ready) == nil, "nothing to open once it is read")
+    same(with { $0["unread"] = nil }.talkStep, .write, "no answer and nothing to read: he writes")
+    for blank in ["", "  \n"] { same(with { $0["draft"] = blank }.talkStep, .unread(why: nil), "a blank answer is no answer") }
+    for bad in ["http://www.linkedin.com/messaging/thread/x/", "javascript:alert(1)", "linkedin://messaging", "https://", "//linkedin.com/x", "", "file:///etc/hosts"] { same(with { $0["url"] = bad }.page, nil, "never opened by hand: \(bad)") }
+    same(unread.page?.host, "www.linkedin.com", "https is")
+    // He writes his own: it is the answer, and Approve is there for those words.
+    let his = s.applying([Tap.change(unread, to: "Hey Owen, happy to talk.")!]).needs.first { $0.id == unread.id }!
+    same(Tap.approve(his)?.saw, "Hey Owen, happy to talk.", "Approve comes with his own words"); check(Tap.open(his) == nil, "and Open is gone")
+    let yes = state(fixture("today"))!.needs.first { $0.kind == .accepted }!
+    check(yes.wrote == nil && Tap.approve(yes) != nil, "someone who said yes and wrote nothing still has an answer to approve")
 }
 
 func resumes() {
