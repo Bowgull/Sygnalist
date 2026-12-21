@@ -25,6 +25,9 @@ struct TrayView: View {
             case .paper(let named, let title): PaperTray(named: named, title: title)
             case .time(let key): if let c = store.shown?.company(key, at: store.now), c.number > 0 { TimeTray(company: c) } else { Gone() }
             case .prep: EmptyView()
+            case .due(let id): if let d = store.shown?.due.first(where: { $0.id == id }) { DueTray(due: d) } else { Gone() }
+            case .cover(let id): if let c = store.shown?.needs.first(where: { $0.id == id }), c.cover != nil { CoverTray(card: c) } else { Gone() }
+            case .addInterview: AddInterviewTray()
             }
         }
         .foregroundColor(Look.ink).padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)
@@ -35,7 +38,7 @@ struct TrayView: View {
     }
     private var detents: Set<PresentationDetent> {
         switch tray {
-        case .paper, .questions: return [.large]
+        case .paper, .questions, .cover, .addInterview: return [.large]
         default: return [.fraction(0.74), .large]
         }
     }

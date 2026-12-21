@@ -43,7 +43,7 @@ jobs:
         run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Tryout -resultBundlePath try.xcresult | xcbeautify --renderer github-actions
       - name: The newest screens
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Prep -only-testing:AppTests/Access/testBigPrep -only-testing:AppTests/Access/testBigWeather -only-testing:AppTests/Taps/testResumeToSending -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Prep -only-testing:AppTests/FourMore -only-testing:AppTests/Access/testBigPrep -only-testing:AppTests/Access/testBigWeather -only-testing:AppTests/Taps/testResumeToSending -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
       - name: Pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 tools/shots.py try.xcresult shots; python3 tools/shots.py run.xcresult shots

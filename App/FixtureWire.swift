@@ -137,6 +137,11 @@ final class FixtureWire: Wire, @unchecked Sendable {
             }
             talks[k] = (talks[k] as? [Any] ?? []) + rows; state["talks"] = talks
         case "prepmine", "prepq": return mine(b)
+        case "due":
+            guard var l = state["due"] as? [[String: Any]], let i = l.firstIndex(where: { $0["id"] as? String == id }) else { return false }
+            l.remove(at: i); state["due"] = l
+        case "cover": guard let n, var c = needs[n]["cover"] as? [String: Any] else { return false }; c["ok"] = true; needs[n]["cover"] = c
+        case "addiv": return b["co"] as? String != nil && b["at"] as? Int != nil
         case "learn":
             guard let i = notes.firstIndex(where: { $0["id"] as? String == id }) else { return false }
             if b["do"] as? String == "keep" { notes[i]["state"] = "kept"; notes[i]["text"] = "Fewer questions about the team, from now on." } else { notes.remove(at: i) }

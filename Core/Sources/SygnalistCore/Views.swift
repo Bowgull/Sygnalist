@@ -21,12 +21,13 @@ public struct Today: Equatable, Sendable {
     public var making: [Making] = []
     public var line: WorkLine?           // with this there is one card for all the Mac's work, and only what stopped keeps its row
     public var jobs: [Job] = []
+    public var due: [Due] = []
     public var applied = 0
     public var confirmed = 0
 
     public init() {}
     public var waiting: Int { people.count + after.count + prep.count + followUps.count + toAdd.count + other.count + ready.count + check.count + own.count }
-    public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && line == nil && reading.isEmpty && jobs.isEmpty }
+    public var isClear: Bool { interview == nil && waiting == 0 && due.isEmpty && sending.isEmpty && making.isEmpty && line == nil && reading.isEmpty && jobs.isEmpty }
 
     /// What he has opened himself. Empty is fine: the first of each kind is laid out.
     public struct Opened: Equatable, Sendable {
@@ -40,8 +41,10 @@ public struct Today: Equatable, Sendable {
         case card(Card), folded(Card)       // laid out, or one line that lays it out
         case adders([Card])                 // companies with people to add, as one row of logos
         case job(Job), foldedJob(Job)
+        case due(Due)
         public var id: String {
             switch self {
+            case .due(let d): return "due " + d.id
             case .reading(let m), .making(let m): return "making " + m.id
             case .card(let c), .folded(let c), .sending(let c): return "card " + c.id
             case .adders: return "adders"
@@ -66,7 +69,7 @@ public struct Today: Equatable, Sendable {
     /// - Parameters:
     ///   - pending: ids of cards counting down. They stay laid out, and so does one that is sending.
     ///   - landed: applications that went out moments ago.
-    public func sections(opened: Opened = Opened(), pending: Set<String> = [], landed: [Card] = []) -> [Section] {
+    public func sections(opened: Opened = Opened(), pending: Set<String> = [], landed: [Card] = [], now: Date = Date()) -> [Section] {
         func section(_ title: String, _ items: [Item], _ count: Int? = nil) -> Section { Section(title: title, items: items, count: count ?? items.count) }
         func isUnread(_ c: Card) -> Bool { if case .unread? = c.talkStep { return true }; return false }
         func isGoing(_ c: Card) -> Bool { pending.contains(c.id) || c.send?.state != nil }
@@ -74,7 +77,9 @@ public struct Today: Equatable, Sendable {
         let adder = Today.laidOut(toAdd.map(\.id), opened: opened.adder), job = Today.laidOut(jobs.map(\.id), opened: opened.job)
         let add: [Item] = toAdd.count < 2 ? toAdd.map(Item.card) : opened.adders ? toAdd.map { $0.id == adder || isGoing($0) ? .card($0) : .folded($0) } : [.adders(toAdd)]
         let work = section("Working on it", landed.map(Item.landed) + (line.map { [.line($0)] } ?? []) + sending.map(Item.sending) + making.map(Item.making), sending.count + making.count + (line?.rows.count ?? 0))
-        return [
+        // Due soon sits above the work and what's ready. Under an hour, it goes on top of everything.
+        let due = section("Due soon", self.due.map(Item.due)), top = self.due.contains { $0.urgency(now) == .now }
+        var l: [Section] = [
             section("Needs you", reading.map(Item.reading) + people.map { isUnread($0) || isGoing($0) || $0.id == person ? .card($0) : .folded($0) } + after.map(Item.after)),
             section("Prep", prep.map(Item.card)),
             section("People", followUps.map(Item.card) + add, followUps.count + toAdd.count),
@@ -86,6 +91,11 @@ public struct Today: Equatable, Sendable {
             line == nil ? work : section("", []),
             section("New jobs", jobs.map { $0.id == job ? .job($0) : .foldedJob($0) }),
         ].filter { !$0.items.isEmpty }
+        if !due.items.isEmpty {
+            let at = top ? 0 : l.firstIndex { ["Working on it", "Ready to apply", "Resumes to check", "Yours to send", "New jobs"].contains($0.title) } ?? l.count
+            l.insert(due, at: at)
+        }
+        return l
     }
 }
 
@@ -133,6 +143,7 @@ extension MacState {
         t.making = preparing.filter { $0.hasFailed || $0.read != true && line == nil }
         t.line = line
         t.jobs = fresh
+        t.due = due.filter { $0.isLive(now) }
         t.applied = pipeline.counts["applied"] ?? 0
         t.confirmed = pipeline.counts["confirmed"] ?? 0
         return t
@@ -190,6 +201,8 @@ extension MacState {
             needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: true)
             needs[i].sha = .init(pdf: needs[i].sha?.pdf, answers: nil)      // the next yes waits until the Mac has these
         case "change": if let i { needs[i].draft = t.text("text") }
+        case "due": due.removeAll { $0.id == t.about }
+        case "cover": if let i, needs[i].cover?.text == t.saw { needs[i].cover?.ok = true }
         case "slot": if let i, let ms = t.number("at") { needs[i].draft = t.text("text"); needs[i].slot = Date(timeIntervalSince1970: Double(ms) / 1000) }
         case "person":
             guard let i, let n = t.number("i"), let p = needs[i].people?[safe: n], ["ready", "failed"].contains(p.state ?? "") else { return }

@@ -23,11 +23,13 @@ public struct MacState: Decodable, Equatable, Sendable {
     public var agencies: [Agency]
     /// Nil from a Mac that doesn't say.
     public var line: WorkLine?
+    /// Take-homes, reply-bys, tests and codes, soonest first.
+    public var due: [Due]
     /// The Mac remembers each tap's mark, so any tap can be sent twice and runs once.
     public var knowsMarks: Bool
 
     enum Key: String, CodingKey {
-        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks
+        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks, due
     }
     private struct LinkedIn: Decodable { var note: String?; var wait: String? }
 
@@ -59,6 +61,7 @@ public struct MacState: Decodable, Equatable, Sendable {
         agencies = c.list(.agencies)
         line = c.soft(WorkLine.self, .line).flatMap { $0.rows.isEmpty ? nil : $0 }
         knowsMarks = c.flag(.marks)
+        due = (c.list(.due) as [Due]).sorted { $0.at < $1.at }
         // A finished resume comes without its job title. The same job in the pipeline has it.
         for i in needs.indices where needs[i].kind == .resume && needs[i].role == nil {
             needs[i].role = pipeline.stages.values.joined().first { $0.id == needs[i].id }?.role.nonEmpty
@@ -147,7 +150,19 @@ public struct Job: Codable, Equatable, Identifiable, Sendable {
     public var url: String?
     public var logo: String?
     public var source: String?
-    enum CodingKeys: String, CodingKey { case id, company, role, pay, place = "where", posted, how, why, url, logo, source }
+    public var age: JobAge?
+    public var repost: Repost?
+    public var cover: Bool?              // its form asks for a cover letter
+    enum CodingKeys: String, CodingKey { case id, company, role, pay, place = "where", posted, how, why, url, logo, source, age, repost, cover }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        company = try c.decode(String.self, forKey: .company)
+        role = c.soft(String.self, .role); pay = c.soft(String.self, .pay); place = c.soft(String.self, .place); posted = c.soft(String.self, .posted)
+        how = c.soft(String.self, .how); why = c.soft(String.self, .why); url = c.soft(String.self, .url); logo = c.soft(String.self, .logo); source = c.soft(String.self, .source)
+        age = c.soft(JobAge.self, .age); repost = c.soft(Repost.self, .repost)
+        cover = c.soft(Bool.self, .cover) ?? ((c.soft(Double.self, .cover) ?? 0) != 0 ? true : nil)
+    }
 }
 
 public struct Pipeline: Decodable, Equatable, Sendable {

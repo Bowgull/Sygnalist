@@ -15,7 +15,7 @@ struct TodayList: View {
                 if t.isInterviewDay { Board(at: n.at).frame(maxWidth: .infinity).padding(.bottom, 10) }
                 NextUp(interview: n, isToday: t.isInterviewDay)
             }
-            ForEach(t.sections(opened: store.opened, pending: store.counting, landed: store.landed)) { s in
+            ForEach(t.sections(opened: store.opened, pending: store.counting, landed: store.landed, now: store.now)) { s in
                 Heading(s.title, s.count > 0 ? s.count : nil)
                 ForEach(s.items) { i in
                     row(i)
@@ -30,6 +30,7 @@ struct TodayList: View {
     @ViewBuilder private func row(_ item: Today.Item) -> some View {
         switch item {
         case .reading(let m): ReadingRow(making: m)
+        case .due(let d): DueRow(due: d)
         case .card(let c): CardView(card: c)
         case .folded(let c):
             FoldedRow(id: c.companyKey, logo: c.logo, title: c.kind == .people ? c.companyName : c.who ?? c.title, line: c.foldedLine) {
@@ -37,7 +38,8 @@ struct TodayList: View {
             }
         case .adders(let l): AddersRow(cards: l)
         case .foldedJob(let j):
-            FoldedRow(id: "job-" + j.id, logo: j.logo, title: j.role ?? j.company, line: [j.company, j.pay?.isEmpty == false ? Words.pay(j.pay) : nil].compactMap { $0 }.joined(separator: ", ")) { store.lay { $0.job = j.id } }
+            FoldedRow(id: "job-" + j.id, logo: j.logo, title: j.role ?? j.company, line: [j.company, j.pay?.isEmpty == false ? Words.pay(j.pay) : nil].compactMap { $0 }.joined(separator: ", "),
+                      flag: j.repostLine(now: store.now) ?? (j.cover == true ? "Asks for a cover letter" : nil), flagHot: j.repost != nil) { store.lay { $0.job = j.id } }
         case .after(let c): HowDidItGo(company: c)
         case .landed(let c): Button { store.path.append(c.companyKey) } label: { WorkRow(logo: c.logo, title: c.title, line: c.role ?? "", tag: .sent) }.buttonStyle(RowStyle())
         case .sending(let c): SendingRow(card: c)
@@ -61,6 +63,8 @@ struct FoldedRow: View {
     var logo: String?
     var title: String
     var line: String
+    var flag: String? = nil          // reposted, or a cover letter: one more short line
+    var flagHot = false
     var tap: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
@@ -71,6 +75,7 @@ struct FoldedRow: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(title).font(.rf(17, .bold))
                         if !line.isEmpty { Text(line).font(.rf(15)).foregroundColor(Look.brown).lineLimit(size.isAccessibilitySize ? 3 : 1) }
+                        if let flag { Text(flag).font(.rf(15, .bold)).foregroundColor(flagHot ? Color(hex: 0xA3361A) : Look.wood).lineLimit(size.isAccessibilitySize ? 3 : 1) }
                     }
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     IconView(.next, size: 16).foregroundColor(Look.brown)

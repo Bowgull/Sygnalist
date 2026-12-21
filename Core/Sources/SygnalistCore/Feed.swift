@@ -63,7 +63,7 @@ extension Today {
     /// - Parameter acting: a place with keys. Companies with people to add get a line each there, not one row of logos.
     public func feed(now: Date, acting: Bool = false) -> [Line] {
         let first = interview.map { [Line(id: "interview", title: $0.company, line: "Interview " + Words.when($0.at, now: now), logo: nil, place: .company(Company.key($0.company)))] } ?? []
-        return first + sections().flatMap(\.items).flatMap { item -> [Line] in
+        return first + sections(now: now).flatMap(\.items).flatMap { item -> [Line] in
             if acting, case .adders(let l) = item { return l.map { Item.card($0).line(now, acting: true) } }
             return [item.line(now, acting: acting)]
         }
@@ -77,6 +77,7 @@ extension Today.Item {
         }
         switch self {
         case .reading(let m): return line(m.person, "Reading it", m.logo, .today)
+        case .due(let d): return line(d.name, d.what + ", " + (d.code != nil ? "works " + d.left(now) : d.left(now) + " left"), d.logo, .company(d.co))
         case .making(let m): return line(m.title, m.hasFailed ? m.problem.components(separatedBy: ". Tap")[0] : m.isMaking ? m.doing : "In line", m.logo, .company(Company.key(m.company)))
         case .line(let l): let h = l.head(wait: nil, linkedin: nil); return line(h.title, h.line, (l.running ?? l.waiting.first)?.logo, .today)
         case .landed(let c): return line(c.title, "Applied", c.logo, .company(c.companyKey))

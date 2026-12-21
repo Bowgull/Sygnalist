@@ -237,6 +237,23 @@ final class Prep: Driver {
     }
 }
 
+final class FourMore: Driver {
+    /// Due soon with its countdowns, an interview added by hand, reposted jobs, and a cover letter only when the form asks.
+    func testFourMore() {
+        open("soon"); XCTAssert(text("Due soon").exists); shot("due-soon-top")
+        reach(any("due-d0000004")).tap(); XCTAssert(text("Works for").waitForExistence(timeout: 5), "a code says how long it works"); shot("due-code")
+        any("close").tap(); settle()
+        reach(any("due-d0000001")).tap(); XCTAssert(text("Due ").waitForExistence(timeout: 5)); shot("due-take-home")
+        any("due-done").tap(); gone(any("due-d0000001"), "Done takes it away")
+        reach(text("Reposted")); shot("job-reposted")
+        reach(any("read-cover")); shot("resume-cover"); any("read-cover").tap(); XCTAssert(any("approve-cover").waitForExistence(timeout: 5)); shot("cover-letter")
+        any("approve-cover").tap(); settle(); XCTAssert(text("Your cover letter").waitForExistence(timeout: 10), "approved")
+        tab("Pipeline").tap(); settle(); reach(any("add-interview")).tap(); XCTAssert(text("Add an interview").waitForExistence(timeout: 5)); shot("add-interview")
+        any("add-it").tap(); settle(); shot("add-interview-missing")
+        app.textFields["Company"].tap(); app.textFields["Company"].typeText("Kite"); settle(); shot("add-interview-typing")
+    }
+}
+
 final class Access: Driver {
     let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     func testBigToday() { open("today", big); pages("big-today", 5) }

@@ -9,6 +9,9 @@ enum Tray: Identifiable, Equatable {
     case paper(String, title: String)
     case time(company: String)
     case prep(company: String, start: PrepPlace)
+    case due(id: String)
+    case cover(card: String)
+    case addInterview
     var id: String { "\(self)" }
 }
 

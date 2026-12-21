@@ -159,3 +159,61 @@ func prep() async {
     let bad = try? await pm.mac.prep("../x")
     check(bad == nil, "only a plain company key")
 }
+
+/// Due soon, an interview added by hand, reposted jobs, and a cover letter only when the form asks.
+func fourMore() {
+    let base = try! JSONSerialization.jsonObject(with: fixture("today")) as! [String: Any], at = base["at"] as! Double
+    let M = 60_000.0, H = 3_600_000.0, D = 86_400_000.0
+    let s = state(edited("today") { o in
+        o["due"] = [["id": "d3", "co": "emberlark", "name": "Emberlark", "kind": "test", "what": "Online test, 30 min", "at": at + 6 * D],
+                    ["id": "d1", "co": "tidewhistle", "name": "Tidewhistle", "kind": "take", "what": "Take-home: 90-day plan", "at": at + 5 * H, "from": "Marcus", "said": "Tonight is fine."],
+                    ["id": "d2", "co": "kitepaper", "name": "Kitepaper", "kind": "reply", "what": "Reply by Friday", "at": at + 2 * D],
+                    ["id": "d4", "co": "x", "name": "X", "kind": "code", "what": "Sign-in code", "code": "482913", "at": at - M],
+                    ["id": "", "at": at], ["id": "d5", "what": "no date"]]
+        var f = o["fresh"] as! [[String: Any]]
+        f[0]["repost"] = ["first": at - 63 * D, "n": 3]; f[0]["cover"] = 1
+        f[1]["repost"] = ["n": 1]; f[1]["age"] = ["first": NSNull(), "from": "seen"]
+        o["fresh"] = f
+    })!
+    let now = s.at
+    same(s.due.map(\.id), ["d4", "d1", "d2", "d3"], "soonest first, broken ones dropped")
+    same(s.due.map { $0.urgency(now) }, [.now, .today, .soon, .calm], "how close each one is")
+    same(s.due.map { $0.left(now) }, ["1 min", "5 hours", "2 days", "6 days"], "in plain words")
+    let t = s.today(now: now)
+    same(t.due.map(\.id), ["d1", "d2", "d3"], "a code that stopped working isn't shown")
+    let titles = t.sections(now: now).map(\.title)
+    check(titles.contains("Due soon"), "its own section")
+    check(titles.firstIndex(of: "Due soon")! < (titles.firstIndex(of: "New jobs") ?? 99), "above the work and what's ready")
+    var soon = t; soon.due[0].at = now.addingTimeInterval(20 * 60)
+    same(soon.sections(now: now).first?.title, "Due soon", "under an hour, on top of Today")
+    same(s.applying([.due(t.due[0])]).today(now: now).due.map(\.id), ["d2", "d3"], "Done takes it away at once")
+    var clear = Today(); clear.due = t.due
+    check(!clear.isClear, "something due means not clear")
+
+    let j0 = s.fresh[0], j1 = s.fresh[1]
+    same(j0.repostLine(now: now), "Reposted, first posted 63 days ago", "a repost says how old it really is")
+    same(j0.ageLine(now: now), "First posted 63 days ago. Posted again 3 times since.", "and how often it came back")
+    check(j0.isOld(now: now), "over a month is old")
+    same(j1.repostLine(now: now), "Reposted, first posted: unknown", "nobody shows the date: unknown, never a guess")
+    same(j0.cover, true, "the form asks for a cover letter")
+    check(s.fresh[2].repostLine(now: now) == nil && s.fresh[2].cover == nil, "most jobs say nothing")
+
+    let card = { (cover: Any) -> Card in
+        var o: [String: Any] = ["id": "r9", "title": "Northbeam", "kind": "resume", "pdf": "/jobs/file/r9.pdf", "ok": ["pdf": true]]
+        o["cover"] = cover
+        return try! JSONDecoder().decode(Card.self, from: JSONSerialization.data(withJSONObject: o))
+    }
+    let c = card(["ok": false, "text": "Hi team,\n\nThanks."])
+    same(c.left, 1, "a cover letter waits for his yes like the resume")
+    same(Tap.coverOK(c)?.saw, "Hi team,\n\nThanks.", "his yes holds the exact words")
+    same(card(["ok": true, "text": "Hi"]).left, 0, "approved, nothing left")
+    same(card(["ok": false, "text": ""]).cover, nil, "an empty letter is no letter")
+    check(Tap.coverOK(card(["ok": true, "text": "Hi"])) == nil, "nothing to approve twice")
+
+    let iv = Tap.addInterview(company: " Tidewhistle ", who: "Marcus Lee", at: now + 86400, how: .phone, link: "ignored", now: now)
+    same(iv?.body["co"], .text("Tidewhistle"), "the company")
+    same(iv?.body["link"], .text(""), "a phone call has no link")
+    check(Tap.addInterview(company: "", who: "", at: now + 86400, how: .video, link: "", now: now) == nil, "a company is needed")
+    check(Tap.addInterview(company: "A", who: "", at: now - 4 * 86400, how: .video, link: "", now: now) == nil, "not long ago")
+    check(Tap.addInterview(company: "A", who: "", at: now + 181 * 86400, how: .video, link: "", now: now) == nil, "not too far ahead")
+}

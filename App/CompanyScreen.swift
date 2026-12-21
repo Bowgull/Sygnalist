@@ -11,6 +11,8 @@ struct CompanyPage: View {
         VStack(alignment: .leading, spacing: 0) {
             head
             if !c.stage.isEmpty { Steps(company: c) }
+            let due = (store.shown?.due ?? []).filter { $0.co == c.key && $0.isLive(now) }
+            if !due.isEmpty { Heading("Due"); VStack(spacing: 8) { ForEach(due) { DueRow(due: $0, onPage: true) } }.padding(.bottom, 8) }
             NewsList()
             if c.number > 0 {
                 interview

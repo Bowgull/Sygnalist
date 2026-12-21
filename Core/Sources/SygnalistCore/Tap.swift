@@ -233,6 +233,10 @@ extension Tap {
             guard let p = card?.people?[safe: number("i") ?? -1] else { return gone }
             guard p.name == saw else { return .changed }
             return ["ready", "failed"].contains(p.state ?? "") ? .go : .landed
+        case "cover":
+            guard let card, let c = card.cover else { return gone }
+            if c.isApproved { return c.text == saw ? .landed : .changed }
+            return c.text == saw ? .go : .changed
         case "okanswers":
             guard let card else { return gone }
             if card.sha?.answers == saw { return .go }

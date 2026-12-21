@@ -74,6 +74,7 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
     public var unread: Bool?             // a message nobody has read for him yet
     public var note: String?             // why the Mac could not
     public var at: Double?               // when an unread message came, in ms
+    public var cover: Cover?             // only when the form asks for one
     public var slots: [Date] = []        // times they offered, soonest first
     public var book: URL?                // their booking page, when they sent one
     public var slot: Date?               // the one he picked
@@ -83,7 +84,7 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, line, word = "kind", url, logo, co, draft, wrote, to, from, via, send, people, pdf, answers, gaps
-        case ok, sha, account, noLink, computer, apply, who, coName, home, pick, role, unread, note, at, slots, book, slot
+        case ok, sha, account, noLink, computer, apply, who, coName, home, pick, role, unread, note, at, slots, book, slot, cover
     }
 
     public init(from decoder: Decoder) throws {
@@ -113,6 +114,7 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
         noLink = c.soft(Bool.self, .noLink)
         slots = Array(Set((c.soft([Soft<Double>].self, .slots) ?? []).compactMap(\.value).filter { $0 > 0 && $0.isFinite })).sorted().prefix(12).map { Date(timeIntervalSince1970: $0 / 1000) }
         book = c.link(.book)
+        cover = c.soft(Cover.self, .cover).flatMap { $0.text?.trimmed == nil ? nil : $0 }
         slot = c.date(.slot).flatMap { d in slots.contains(d) ? d : nil }
         computer = c.soft(Progress.self, .computer)
         apply = c.soft(Progress.self, .apply)
@@ -227,7 +229,8 @@ public enum Tag: String, CaseIterable, Sendable {
 
 extension Card {
     /// How many things on the card still want a yes: the resume, and the answers.
-    public var left: Int { (needsPdfYes ? 1 : 0) + (needsAnswersYes ? 1 : 0) }
+    public var left: Int { (needsPdfYes ? 1 : 0) + (needsAnswersYes ? 1 : 0) + (needsCoverYes ? 1 : 0) }
+    public var needsCoverYes: Bool { cover != nil && cover?.isApproved != true }
     public var needsPdfYes: Bool { pdf != nil && ok?.pdf != true }
     public var needsAnswersYes: Bool { answers?.isEmpty == false && ok?.answers != true }
     /// The Mac has it: applying, or in line to.

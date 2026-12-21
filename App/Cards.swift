@@ -443,6 +443,20 @@ struct ApplyBody: View {
                 .padding(.top, 10)
             }
         } else { Text("The resume didn't build. Ask Claude to try again.").font(.rf(15)).foregroundColor(Look.rust) }
+        if let cover = card.cover {
+            let done = cover.isApproved
+            Button { Buzz.key(); store.tray = .cover(card: card.id) } label: { slot(done ? "Your cover letter" : "Read the cover letter", done: done) }.buttonStyle(RowStyle())
+                .padding(.top, 8).accessibilityIdentifier("read-cover")
+            if !done {
+                Side {
+                    Button { store.tap(.coverOK(card)) } label: { HStack(spacing: 8) { IconView(.check); Text("Approve") } }.buttonStyle(KeyStyle(kind: .leaf, wide: true))
+                        .accessibilityLabel("Approve the cover letter").accessibilityIdentifier("approve-cover")
+                    Button { store.tray = .ask(card: card.id, key: card.co ?? card.companyKey, name: card.companyName) } label: { HStack(spacing: 8) { IconView(.pen); Text("Change") } }
+                        .buttonStyle(KeyStyle(kind: .no)).accessibilityLabel("Change the cover letter")
+                }
+                .padding(.top, 10)
+            }
+        }
     }
 
     private func ask() { Buzz.key(); store.tray = .questions(card: card.id) }
@@ -512,7 +526,8 @@ struct Notice: View {
             HStack(spacing: 10) {
                 Logo(named: job.logo)
                 Text(job.company).font(.rf(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
-                if let p = Words.posted(job.posted) { Text(p).font(.rf(15)).foregroundColor(Look.brown) }
+                if job.repost != nil { Text("Reposted").font(.rf(14, .heavy)).foregroundColor(Color(hex: 0xA3361A)) }
+                else if let p = Words.posted(job.posted) { Text(p).font(.rf(15)).foregroundColor(Look.brown) }
             }
             Text(job.role ?? "").font(.rf(20, .heavy)).padding(.top, 10).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
             Side(spacing: 10, alignment: .firstTextBaseline) {
@@ -520,7 +535,12 @@ struct Notice: View {
                 Text(Words.place(job.place) ?? "Place not listed").font(.rf(16, .semibold)).foregroundColor(Look.brown)
             }
             .padding(.bottom, 8)
+            if let age = job.ageLine(now: store.now) { Text(age).font(.rf(15, .semibold)).foregroundColor(job.isOld(now: store.now) ? Color(hex: 0xA3361A) : Look.brown).padding(.top, -2).padding(.bottom, 8) }
             if let why = job.why, !why.isEmpty { Text(why).font(.rf(16)) }
+            if job.cover == true {
+                HStack(alignment: .top, spacing: 8) { IconView(.file, size: 18).foregroundColor(Look.rust); Text("The form asks for a cover letter. The Mac writes it for your yes.") }
+                    .font(.rf(15, .semibold)).padding(.top, 8).accessibilityElement(children: .combine)
+            }
             if let past = store.shown?.past(job, now: store.now) { Text(past).font(.rf(16, .bold)).foregroundColor(Look.rust).padding(.top, 4) }
             Side {
                 if let way = Words.way(job.how) { WayTag(way: way).frame(maxWidth: .infinity, alignment: .leading) } else { Spacer(minLength: 0) }
