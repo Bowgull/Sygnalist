@@ -202,6 +202,8 @@ struct Strip: View {
             }
             Spacer()
             if store.offline { Unreachable() }
+            Button { Buzz.key(); store.path.append("~settings") } label: { IconView(.cog) }.buttonStyle(KeyStyle(kind: .plate, square: true))
+                .accessibilityLabel("Settings").accessibilityIdentifier("settings")
         }
         .frame(minHeight: 44)
     }
@@ -234,6 +236,7 @@ struct CompanyScreen: View {
     @EnvironmentObject private var store: Store
     /// The page under this one.
     private var from: String {
+        if let i = store.path.firstIndex(of: key), i > 0, store.path[i - 1] == "~settings" { return "Settings" }
         if let i = store.path.firstIndex(of: key), i > 0, let a = store.shown?.agencies.first(where: { $0.key == store.path[i - 1] }) { return a.name }
         return store.tab == 1 ? "Pipeline" : "Today"
     }
@@ -249,7 +252,7 @@ struct CompanyScreen: View {
                     if store.offline { Unreachable() }
                 }
                 .padding(.horizontal, 20).padding(.top, 10)
-                Page { if let a = s?.agencies.first(where: { $0.key == key }) { AgencyPage(agency: a) } else if let c = s?.company(key, at: store.now) { CompanyPage(company: c) } }.padding(.top, 6)
+                Page { if key == "~settings", let s { SettingsPage(state: s) } else if key == "~done", let s { DoneLog(state: s) } else if let a = s?.agencies.first(where: { $0.key == key }) { AgencyPage(agency: a) } else if let c = s?.company(key, at: store.now) { CompanyPage(company: c) } }.padding(.top, 6)
             }
         }
     }

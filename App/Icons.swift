@@ -27,6 +27,7 @@ enum Icon: String, CaseIterable {
     case up = "M12 19V6M6 11l6-6 6 6"
     case again = "M19.5 12a7.5 7.5 0 1 1 -2.2 -5.300M19.500 3.500v4h-4"
     case pause = "M9 5v14M15 5v14"
+    case cog = "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"
 }
 
 struct IconView: View {

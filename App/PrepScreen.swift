@@ -36,7 +36,7 @@ struct PrepView {
     func count(_ w: PrepSheet.Part) -> Int { sheet.items(w).count }
     func order(_ w: PrepSheet.Part) -> [Int] { mine.order(w, count: count(w)) }
     /// His own question, when he wrote one.
-    func question(_ w: PrepSheet.Part, _ i: Int) -> String { w == .ask ? mine.own(w, i) ?? sheet.items(w)[i].q : sheet.items(w)[i].q }
+    func question(_ w: PrepSheet.Part, _ i: Int) -> String { mine.question(w, i) ?? sheet.items(w)[i].q }
     func own(_ w: PrepSheet.Part, _ i: Int) -> String? { w == .ask ? nil : mine.own(w, i) }
     func story(_ w: PrepSheet.Part, _ i: Int) -> PrepSheet.Story? { sheet.story(sheet.answer(w, i)?.story) }
     func lead(_ w: PrepSheet.Part, _ i: Int) -> Bool { mine.isLead(w, i, in: sheet) }
@@ -471,9 +471,8 @@ struct PrepTray: View {
         }
     }
     private func ribbon(_ v: PrepView, _ w: PrepSheet.Part, _ i: Int, on: Bool) {
-        let r = v.mine.ribbon(w, i, on: on, in: v.sheet)
         Buzz.key()
-        store.tap(.prepRibbon(key, w, lead: r.lead, order: r.order))
+        store.tap(.prepRibbon(key, w, i, on: on))
         // Where it lands in his order is where the pile has it next time; this card stays in front of him.
     }
     private func pass(_ w: PrepSheet.Part, _ i: Int, _ k: String) {

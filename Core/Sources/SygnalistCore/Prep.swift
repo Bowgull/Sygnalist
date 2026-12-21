@@ -143,6 +143,7 @@ public struct PrepMine: Equatable, Sendable {
         public var order: [Int] = []
         public var lit: [Int: Int] = [:]
         public var txt: [Int: String] = [:]
+        public var q: [Int: String] = [:]       // say, usual: his wording of their question
         public var lead: Set<Int>?          // his ribbons. Nil until he touches one: then the best ones carry them
         public init() {}
     }
@@ -159,6 +160,7 @@ public struct PrepMine: Equatable, Sendable {
             m.order = x["order"].list.compactMap { $0.number.map(Int.init) }
             for (k, v) in x["lit"].map { if let i = Int(k), let n = v.number, (1...3).contains(Int(n)) { m.lit[i] = Int(n) } }
             for (k, v) in x["txt"].map { if let i = Int(k), !v.text.isEmpty { m.txt[i] = v.text } }
+            if w != .ask { for (k, v) in x["q"].map { if let i = Int(k), !v.text.isEmpty { m.q[i] = v.text } } }
             if case .list(let l) = x["lead"] { m.lead = Set(l.compactMap { $0.number.map(Int.init) }) }
             else if case .map(let l) = x["lead"] { m.lead = Set(l.compactMap { $0.value.isOn ? Int($0.key) : nil }) }
             p[w] = m
@@ -168,6 +170,7 @@ public struct PrepMine: Equatable, Sendable {
 
     public func lit(_ w: PrepSheet.Part, _ i: Int) -> Int { parts[w]?.lit[i] ?? 0 }
     public func own(_ w: PrepSheet.Part, _ i: Int) -> String? { parts[w]?.txt[i] }
+    public func question(_ w: PrepSheet.Part, _ i: Int) -> String? { w == .ask ? parts[w]?.txt[i] : parts[w]?.q[i] }
 
     /// His order when it still covers every question, the sheet's own order when it doesn't.
     public func order(_ w: PrepSheet.Part, count: Int) -> [Int] {
@@ -195,13 +198,17 @@ public struct PrepMine: Equatable, Sendable {
     }
 
     /// What the phone shows at once, before the Mac has it.
-    mutating func apply(_ tap: Tap) {
+    mutating func apply(_ tap: Tap, sheet: PrepSheet? = nil) {
         guard tap.path == "prepmine", let w = tap.text("w").flatMap(PrepSheet.Part.init(rawValue:)) else { return }
         var m = parts[w] ?? Part()
         if let o = tap.numbers("order") { m.order = o }
-        if let l = tap.numbers("lead") { m.lead = Set(l) }
+        if case .object(let l)? = tap.body["lead"], case .number(let i)? = l["i"], case .flag(let on)? = l["on"], let sheet {
+            let r = ribbon(w, i, on: on, in: sheet)
+            m.lead = Set(r.lead); m.order = r.order
+        }
         if case .object(let l)? = tap.body["lit"], case .number(let i)? = l["i"], case .number(let n)? = l["n"] { m.lit[i] = n == 0 ? nil : n }
         if case .object(let l)? = tap.body["txt"], case .number(let i)? = l["i"], case .text(let t)? = l["text"] { m.txt[i] = t.isEmpty ? nil : t }
+        if case .object(let l)? = tap.body["q"], case .number(let i)? = l["i"], case .text(let t)? = l["text"] { m.q[i] = t.isEmpty ? nil : t }
         parts[w] = m
     }
 }
@@ -211,22 +218,52 @@ public struct PrepAnswer: Decodable, Equatable, Sendable {
     public var sheet: PrepSheet?
     public var mine: PrepMine
     public var making: Bool
-    enum Key: String, CodingKey { case prep, mine, making }
+    /// What the Mac noticed and asks to keep.
+    public var learn: [Learned]
+    enum Key: String, CodingKey { case prep, mine, making, learn }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         sheet = c.soft(PrepSheet.self, .prep).flatMap { $0.isEmpty ? nil : $0 }
         mine = PrepMine(c.soft(Loose.self, .mine) ?? .none)
         making = c.flag(.making)
+        learn = c.list(.learn).filter(\.isWaiting)
         // A new interview starts a fresh one.
         if let s = sheet, mine.n != 0, s.n != 0, mine.n != s.n { mine = PrepMine(n: s.n) }
     }
-    public init(sheet: PrepSheet?, mine: PrepMine = PrepMine(), making: Bool = false) { self.sheet = sheet; self.mine = mine; self.making = making }
+    public init(sheet: PrepSheet?, mine: PrepMine = PrepMine(), making: Bool = false) { self.sheet = sheet; self.mine = mine; self.making = making; learn = [] }
     public static func read(_ data: Data) throws -> PrepAnswer { try JSONDecoder().decode(PrepAnswer.self, from: data) }
 
     /// With the taps that haven't reached the Mac yet.
     public func applying(_ taps: [Tap], co: String) -> PrepAnswer {
         var a = self
-        for t in taps where t.path == "prepmine" && t.text("co") == co { a.mine.apply(t) }
+        for t in taps where t.path == "prepmine" && t.text("co") == co { a.mine.apply(t, sheet: sheet) }
+        for t in taps where t.path == "learn" { a.learn.removeAll { $0.id == t.about } }
         return a
+    }
+}
+
+/// Something the Mac noticed about what he likes and skips. Only used after his Keep.
+public struct Learned: Decodable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var text: String
+    public var state: String
+    public var at: Date?
+    public var co: String?
+    enum Key: String, CodingKey { case id, text, state, at, co }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        id = try c.decode(String.self, forKey: .id)
+        text = (c.soft(String.self, .text) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !text.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "empty")) }
+        state = c.soft(String.self, .state) ?? "proposed"
+        at = c.date(.at)
+        co = c.soft(String.self, .co)
+    }
+    public var isWaiting: Bool { state == "proposed" }
+    public var isKept: Bool { state == "kept" }
+    /// GET /learned
+    public static func read(_ data: Data) throws -> [Learned] {
+        struct Box: Decodable { var items: Lossy<Learned>? }
+        return try JSONDecoder().decode(Box.self, from: data).items?.rows ?? []
     }
 }

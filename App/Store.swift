@@ -31,6 +31,9 @@ enum Tray: Identifiable, Equatable {
     @Published var quietOpen = false
     /// Each interview's prep as the Mac last sent it, by company key.
     @Published private(set) var preps: [String: PrepAnswer] = [:]
+    /// What the Mac noticed: waiting for his Keep, or kept.
+    @Published private(set) var learned: [Learned] = []
+    private var learnedAt = Date.distantPast
 
     private(set) var mac: Mac?
     private let box: Outbox
@@ -110,7 +113,8 @@ enum Tray: Identifiable, Equatable {
             offline = false
             Buzz.on = state.settings["Tap buzz"] != "off"
             show()
-            if let key = path.last, let s = shown, s.company(key, at: now) == nil, !s.agencies.contains(where: { $0.key == key }) { path.removeLast() }
+            await loadLearned()
+            if let key = path.last, !key.hasPrefix("~"), let s = shown, s.company(key, at: now) == nil, !s.agencies.contains(where: { $0.key == key }) { path.removeLast() }
         } catch is CancellationError {
         } catch { if turn > heard { offline = true } }
     }
@@ -146,6 +150,25 @@ enum Tray: Identifiable, Equatable {
     func loadPrep(_ co: String) async {
         guard let mac, let got = try? await mac.prep(co) else { return }
         if preps[co] != got { withAnimation(UIStill.on ? nil : Look.arrive) { preps[co] = got } }
+    }
+
+    func loadLearned(now force: Bool = false) async {
+        guard let mac, force || Date().timeIntervalSince(learnedAt) > 60 else { return }
+        learnedAt = Date()
+        if let got = try? await mac.learned(), got != learned { withAnimation(UIStill.on ? nil : Look.arrive) { learned = got } }
+    }
+    /// Waiting for his Keep or Forget, the ones he just answered gone at once.
+    var noticed: [Learned] {
+        let answered = Set(taps.filter { $0.path == "learn" }.compactMap(\.about))
+        var seen = Set<String>()
+        return (learned + preps.values.flatMap(\.learn)).filter { $0.isWaiting && !answered.contains($0.id) && seen.insert($0.id).inserted }
+    }
+    var kept: [Learned] {
+        let answered = taps.filter { $0.path == "learn" }
+        return learned.compactMap { l in
+            if let t = answered.last(where: { $0.about == l.id }) { if t.text("do") == "forget" { return nil }; var k = l; k.state = "kept"; return k }
+            return l.isKept ? l : nil
+        }
     }
 
     // MARK: Tapping
@@ -198,13 +221,14 @@ enum Tray: Identifiable, Equatable {
             waiting = await box.waiting
             if !got.done.isEmpty || !got.refused.isEmpty || !got.bad.isEmpty {
                 settled += got.done.map { ($0, Date()) }
-                for t in got.refused where ["change", "okanswers", "note", "time", "ask", "prepmine", "slot"].contains(t.path) { tell("The Mac didn't take it: " + t.title) }
+                for t in got.refused where ["change", "okanswers", "note", "time", "ask", "prepmine", "prepq", "slot", "learn"].contains(t.path) { tell("The Mac didn't take it: " + t.title) }
                 for t in got.late { tell("Didn't reach the Mac: " + t.title) }
                 for t in got.changed { tell("It changed, so it wasn't sent. Look again: " + t.title) }
                 for t in got.unsure { tell("No answer from the Mac, so check this one: " + t.title) }
                 if got.done.contains(where: { ["approve", "applyforme", "person", "invite"].contains($0.path) }) { Buzz.went() }
                 // The prep first: the next read lets go of the taps it was showing.
-                for co in Set(got.done.filter { $0.path == "prepmine" }.compactMap(\.company)) { await loadPrep(co) }
+                if got.done.contains(where: { ["learn", "prepq"].contains($0.path) }) { await loadLearned(now: true) }
+                for co in Set(got.done.filter { ["prepmine", "prepq"].contains($0.path) }.compactMap(\.company)) { await loadPrep(co) }
                 await read()
             }
             show()

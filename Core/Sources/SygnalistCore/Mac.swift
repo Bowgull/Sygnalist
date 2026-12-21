@@ -85,6 +85,13 @@ public struct Mac: Sendable {
         return try PrepAnswer.read(data)
     }
 
+    /// Everything the Mac noticed: waiting and kept.
+    public func learned() async throws -> [Learned] {
+        let (data, code) = try await wire.send(URLRequest(url: url("learned")))
+        guard code == 200 else { throw URLError(.badServerResponse) }
+        return try Learned.read(data)
+    }
+
     /// A picture the Mac named: a logo, or a resume's first page. Nothing else is ever fetched.
     public func picture(_ named: String?) async throws -> Data {
         guard let path = Mac.picturePath(named) else { throw URLError(.unsupportedURL) }

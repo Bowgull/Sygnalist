@@ -10,6 +10,7 @@ struct TodayList: View {
         let t = state.today(now: store.now, open: store.open)
         LazyVStack(alignment: .leading, spacing: 0) {
             NewsList()
+            if let l = store.noticed.first { Noticed(learned: l).id(l.id).transition(.opacity) }
             if let n = t.interview {
                 if t.isInterviewDay { Board(at: n.at).frame(maxWidth: .infinity).padding(.bottom, 10) }
                 NextUp(interview: n, isToday: t.isInterviewDay)

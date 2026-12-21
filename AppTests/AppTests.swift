@@ -210,6 +210,20 @@ final class Prep: Driver {
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Live twice as fast")).firstMatch).tap()
         XCTAssert(text("What it proves here").waitForExistence(timeout: 5)); shot("prep-story")
     }
+    /// A pass makes Claude ask on Today. Only Keep keeps it, and Settings can forget it.
+    func testLearned() {
+        open("day"); tab("Pipeline").tap(); company("tidewhistle")
+        reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5))
+        any("pass").tap(); Thread.sleep(forTimeInterval: 0.7); any("pass").tap(); settle()
+        any("close").tap(); settle(); any("back").tap(); settle(); tab("Today").tap()
+        XCTAssert(text("Claude noticed").waitForExistence(timeout: 20), "Claude asks first"); shot("today-claude-noticed")
+        any("keep").tap(); gone(text("Claude noticed"), "answered, it goes")
+        any("settings").tap(); XCTAssert(text("Pings and quiet hours").waitForExistence(timeout: 5)); pages("settings", 3)
+        reach(text("Fewer questions about the team")); shot("settings-learned")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Forget")).firstMatch.tap()
+        XCTAssert(text("Nothing yet. When Claude notices").waitForExistence(timeout: 10), "forgotten")
+        reach(any("done-log"), up: true).tap(); XCTAssert(text("Done").waitForExistence(timeout: 5)); shot("settings-done")
+    }
     /// They sent times: he picks one, reads the yes, and only Approve sends it.
     func testPickATime() {
         open("times")

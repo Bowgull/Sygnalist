@@ -30,19 +30,36 @@ func prep() async {
     let up = a.mine.ribbon(.ask, 7, on: true, in: s)
     same(up.lead, [0, 1, 2, 7], "a ribbon on joins the others")
     same(Array(up.order.prefix(5)), [0, 1, 2, 7, 3], "and moves up right after them")
-    var m2 = a.applying([Tap.prepRibbon("tidewhistle", .ask, lead: up.lead, order: up.order)], co: "tidewhistle").mine
+    var m2 = a.applying([Tap.prepRibbon("tidewhistle", .ask, 7, on: true)], co: "tidewhistle").mine
     same(m2.order(.ask, count: 12).prefix(4), [0, 1, 2, 7], "it shows at once")
+    same(Tap.prepRibbon("c", .ask, 7, on: true).body["lead"], .object(["i": .number(7), "on": .flag(true)]), "sent as the Mac reads it")
     let down = m2.ribbon(.ask, 1, on: false, in: s)
     same(down.lead, [0, 2, 7], "a ribbon off leaves the rest")
     same(Array(down.order.prefix(5)), [0, 2, 7, 1, 3], "and drops just below them")
-    m2.apply(Tap.prepRibbon("tidewhistle", .ask, lead: [], order: down.order))
+    for i in [0, 1, 2, 7] { m2.apply(Tap.prepRibbon("tidewhistle", .ask, i, on: false), sheet: s) }
     check(!m2.isLead(.ask, 0, in: s), "all off is all off, not back to the best three")
     m2.apply(Tap.prepOrder("tidewhistle", .ask, [5, 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]))
     check(!m2.isLead(.ask, 5, in: s), "a drag moves the question, the ribbon stays its own")
-    let lb = try! JSONDecoder().decode(Tap.self, from: JSONEncoder().encode(Tap.prepRibbon("c", .ask, lead: [], order: [1, 0])))
-    var m3 = PrepMine(); m3.apply(lb)
-    same(m3.parts[.ask]?.lead, [], "no ribbons survives the trip through the outbox file")
+    let lb = try! JSONDecoder().decode(Tap.self, from: JSONEncoder().encode(Tap.prepRibbon("c", .ask, 3, on: true)))
+    var m3 = PrepMine(); m3.apply(lb, sheet: s)
+    check(m3.isLead(.ask, 3, in: s), "a ribbon survives the trip through the outbox file")
     same(try! PrepAnswer.read(Data(#"{"prep": {"ask": [["g", 0, [["Q?"]]]]}, "mine": {"ask": {"lead": {"0": 1}}}}"#.utf8)).mine.parts[.ask]?.lead, [0], "ribbons read as a set or a list")
+    same(try! PrepAnswer.read(Data(#"{"prep": {"ask": [["g", 1, [["Q?"]]]]}, "mine": {"ask": {"lead": null}}}"#.utf8)).mine.parts[.ask]?.lead, nil, "null is never touched")
+    same(try! PrepAnswer.read(Data(#"{"prep": {"ask": [["g", 1, [["Q?"]]]]}, "mine": {"ask": {"lead": []}}}"#.utf8)).mine.parts[.ask]?.lead, [], "an empty list is all off")
+
+    // Edit, Pass, and what the Mac noticed.
+    let qa = a.applying([Tap.prepQuestion("tidewhistle", .say, 0, " How do you start a school? ")], co: "tidewhistle").mine
+    same(qa.question(.say, 0), "How do you start a school?", "his wording of their question")
+    same(a.applying([Tap.prepWords("tidewhistle", .ask, 1, "Mine?")], co: "tidewhistle").mine.question(.ask, 1), "Mine?", "his wording of his own question")
+    let pass = Tap.prepPass("tidewhistle", .ask, 3)
+    same(pass.path, "prepq", "pass goes to its own door")
+    same(pass.body, ["co": .text("tidewhistle"), "do": .text("pass"), "w": .text("ask"), "i": .number(3)], "with the question")
+    check(pass.replaces == nil, "every pass is its own")
+    let la = try! PrepAnswer.read(Data(#"{"prep": {"ask": [["g", 0, [["Q?"]]]]}, "learn": [{"id": "a1", "text": "Ask fewer about the job.", "state": "proposed"}, {"id": "a2", "text": "", "state": "proposed"}, {"id": "a3", "text": "Old", "state": "kept"}]}"#.utf8))
+    same(la.learn.map(\.id), ["a1"], "only waiting ones with words ask him")
+    same(la.applying([Tap.learn("a1", keep: true)], co: "x").learn.count, 0, "it goes away at once when he answers")
+    same(Tap.learn("a1", keep: false).body, ["id": .text("a1"), "do": .text("forget")], "forget, as the Mac reads it")
+    same(try! Learned.read(Data(#"{"ok": true, "items": [{"id": "k", "text": "Fewer like it.", "state": "kept"}, {"id": 5}]}"#.utf8)).map(\.isKept), [true], "the list of what it learned")
 
     // Broken and partial sheets.
     let thin = try! PrepAnswer.read(Data(#"{"prep": {"n": 1, "ask": [["x", 0, [["", "a", "b"], ["Q?"]]], "nope"], "story": {"a": "bad"}}, "mine": "?", "making": true}"#.utf8))
