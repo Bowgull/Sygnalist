@@ -1,0 +1,11 @@
+.build/
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.ipa
+.DS_Store
+# the Mac's address never goes in here
+Local.xcconfig
+shots/
+*.xcodeproj/
+App/Info.plist

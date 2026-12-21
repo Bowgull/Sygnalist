@@ -1,0 +1,117 @@
+{
+ "at": 1907436300000,
+ "mac": "awake",
+ "scan": {
+  "status": "done",
+  "started": 1907425500000,
+  "finished": 1907429100000,
+  "found": 4,
+  "of": 11,
+  "typical": 3600000
+ },
+ "next": null,
+ "needs": [],
+ "fresh": [],
+ "pipeline": {
+  "order": [
+   "toApply",
+   "gettingReady",
+   "readyForYou",
+   "applied",
+   "confirmed",
+   "interview",
+   "booked",
+   "offer"
+  ],
+  "counts": {
+   "toApply": 0,
+   "gettingReady": 0,
+   "readyForYou": 0,
+   "applied": 2,
+   "confirmed": 1,
+   "interview": 0,
+   "booked": 0,
+   "offer": 0,
+   "closed": 0
+  },
+  "stages": {
+   "toApply": [],
+   "gettingReady": [],
+   "readyForYou": [],
+   "applied": [
+    {
+     "company": "Mosswick",
+     "role": "Onboarding Specialist",
+     "status": "applied",
+     "at": 1906866000000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000001",
+     "logo": "/jobs/logo/mosswick.png?v=1",
+     "sent": 1906866000000
+    },
+    {
+     "company": "Kitepaper",
+     "role": "Implementation Specialist",
+     "status": "applied",
+     "at": 1906520400000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000002",
+     "logo": "/jobs/logo/kitepaper.png?v=1",
+     "sent": 1906520400000
+    }
+   ],
+   "confirmed": [
+    {
+     "company": "Fernhollow",
+     "role": "Partner Onboarding",
+     "status": "confirmed",
+     "at": 1906952400000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000000",
+     "logo": "/jobs/logo/fernhollow.png?v=1",
+     "sent": 1906952400000
+    }
+   ],
+   "interview": [],
+   "booked": [],
+   "offer": [],
+   "closed": []
+  }
+ },
+ "week": {
+  "applied": 0,
+  "goal": "3-5"
+ },
+ "art": {
+  "small": "/jobs/art/dawn-small.png?v=40a",
+  "medium": "/jobs/art/dawn-medium.png?v=40a",
+  "large": "/jobs/art/dawn-large.png?v=40a",
+  "extraLarge": "/jobs/art/dawn-extraLarge.png?v=40a",
+  "extraWide": "/jobs/art/dawn-extraWide.png?v=40a",
+  "phone": "/jobs/art/dawn-phone.jpg?v=40a"
+ },
+ "tod": "dawn",
+ "weather": {
+  "code": null,
+  "kind": "clear",
+  "tempC": 21
+ },
+ "done": [
+  {
+   "at": 1907429100000,
+   "text": "Added Lucas Okonjo"
+  },
+  {
+   "at": 1907342700000,
+   "text": "Applied to Fernhollow"
+  }
+ ],
+ "talks": {},
+ "mailAt": 1907435100000,
+ "preparing": [],
+ "settings": {},
+ "linkedin": {
+  "note": "",
+  "wait": ""
+ },
+ "queueWait": "",
+ "folk": [],
+ "mail": []
+}

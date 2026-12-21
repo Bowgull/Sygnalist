@@ -1,0 +1,173 @@
+import Foundation
+
+/// What Today shows, worked out once for the app, the widget and Siri.
+public struct Today: Equatable, Sendable {
+    /// Pinned on top.
+    public var interview: Interview?
+    /// It is today: the clock shows.
+    public var isInterviewDay = false
+    // Then what waits, a real person first.
+    public var people: [Card] = []       // reply, accepted, invite
+    public var after: [Company] = []     // an interview just ended: how did it go?
+    public var prep: [Card] = []
+    public var followUps: [Card] = []
+    public var toAdd: [Card] = []
+    public var other: [Card] = []        // a kind this app doesn't know: a plain row
+    public var ready: [Card] = []
+    public var check: [Card] = []
+    public var own: [Card] = []
+    public var sending: [Card] = []
+    public var making: [Making] = []
+    public var jobs: [Job] = []
+    public var applied = 0
+    public var confirmed = 0
+
+    public var waiting: Int { people.count + after.count + prep.count + followUps.count + toAdd.count + other.count + ready.count + check.count + own.count }
+    public var isClear: Bool { interview == nil && waiting == 0 && sending.isEmpty && making.isEmpty && jobs.isEmpty }
+}
+
+extension MacState {
+    /// The widget's list. The next one moves up when he acts on one.
+    public static let widgetJobs = 8
+
+    static func rank(_ c: Card) -> Int {
+        switch c.kind {
+        case .reply, .accepted, .invite: return 0
+        case .prep: return 1
+        case .followup: return 2
+        case .people: return 3
+        case .resume: return 4
+        case .other: return 5
+        }
+    }
+    /// By kind. Inside a kind the Mac's order stays.
+    static func ranked(_ l: [Card]) -> [Card] { l.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element) }
+
+    /// - Parameter open: the resume row he has unfolded and the group it was in. It stays there, so it never jumps
+    ///   away while he is approving it.
+    public func today(now: Date = Date(), open: (id: String, group: ResumeGroup)? = nil) -> Today {
+        var t = Today()
+        t.interview = interview(now: now)
+        t.isInterviewDay = t.interview.map { Words.days(from: now, to: $0.at) == 0 } ?? false
+        t.after = companies(at: now).filter { $0.now == .how }
+        for card in needs where !card.isAtComputer {
+            switch card.kind {
+            case .reply, .accepted, .invite: t.people.append(card)
+            case .prep: t.prep.append(card)
+            case .followup: t.followUps.append(card)
+            case .people: t.toAdd.append(card)
+            case .other: t.other.append(card)
+            case .resume where card.isSending: t.sending.append(card)
+            case .resume:
+                switch open?.id == card.id ? open!.group : card.group {
+                case .ready: t.ready.append(card)
+                case .check: t.check.append(card)
+                case .own: t.own.append(card)
+                }
+            }
+        }
+        t.making = preparing
+        t.jobs = fresh
+        t.applied = pipeline.counts["applied"] ?? 0
+        t.confirmed = pipeline.counts["confirmed"] ?? 0
+        return t
+    }
+
+    /// The interview, until an hour after it starts.
+    public func interview(now: Date = Date()) -> Interview? { next.flatMap { $0.at + 3600 > now ? $0 : nil } }
+
+    /// Applications the Mac was sending in `old` that are out now.
+    public func landed(since old: MacState) -> [Card] {
+        old.needs.filter { was in
+            was.isSending && !needs.contains { $0.id == was.id } && ["applied", "confirmed"].contains { stage in
+                (pipeline.stages[stage] ?? []).contains { $0.id == was.id || Company.key($0.company) == was.companyKey }
+            }
+        }
+    }
+
+    /// "You applied here 3 days ago", on a new job at a company he is already in with.
+    public func past(_ job: Job, now: Date = Date()) -> String? {
+        let key = Company.key(job.company)
+        guard let c = companies(at: now).first(where: { $0.key == key }), c.step > 0 else { return nil }
+        return "You applied here" + ((c.row?.sent ?? c.at).map { " " + Words.since($0, now: now) } ?? "")
+    }
+
+    /// Why something he tapped is still waiting, in the Mac's words.
+    public func waitReason(linkedin: Bool) -> String? { queueWait ?? (linkedin ? linkedinWait : nil) }
+
+    /// The state as it will be once the Mac has these taps, so a tap shows at once.
+    public func applying(_ taps: [Tap], now: Date = Date()) -> MacState {
+        var s = self
+        for t in taps where t.due <= now { s.apply(t) }
+        return s
+    }
+
+    private mutating func apply(_ t: Tap) {
+        let i = needs.firstIndex { $0.id == t.about }, what = t.text("what")
+        switch t.path {
+        case "apply":
+            guard let j = fresh.firstIndex(where: { $0.id == t.about }) else { return }
+            let job = fresh.remove(at: j)
+            if !preparing.contains(where: { $0.id == job.id }) {
+                preparing.append(Making(id: job.id, title: job.company, kind: "resume", status: "queued", logo: job.logo))
+            }
+        case "skip": fresh.removeAll { $0.id == t.about }
+        case "act": needs.removeAll { $0.id == t.about }
+        case "approve": if let i, needs[i].send?.isBusy != true { needs[i].send = .init(state: "queued") }
+        case "applyforme": if let i, !needs[i].isSending { needs[i].apply = .init(state: "queued") }
+        case "atcomputer": if let i { needs[i].computer = .init(state: "queued") }
+        case "okresume": if let i { needs[i].ok = .init(pdf: true, answers: needs[i].ok?.answers) }
+        case "okanswers": if let i { needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: true) }
+        case "answer":
+            guard let i, let n = t.number("i"), needs[i].answers?.indices.contains(n) == true else { return }
+            needs[i].answers![n].a = t.text("text")
+            needs[i].ok = .init(pdf: needs[i].ok?.pdf, answers: false)
+            needs[i].sha = .init(pdf: needs[i].sha?.pdf, answers: nil)      // a yes waits until the Mac has the new answer
+        case "change": if let i { needs[i].draft = t.text("text") }
+        case "person":
+            guard let i, let n = t.number("i"), let p = needs[i].people?[safe: n], ["ready", "failed"].contains(p.state ?? "") else { return }
+            needs[i].people![n].state = what == "add" ? "queued" : "no"
+            if needs[i].people!.allSatisfy({ ["no", "sent"].contains($0.state ?? "") }) { needs.remove(at: i) }
+        case "invite":
+            guard let i else { return }
+            if what == "accept" { needs[i].send = .init(state: "queued") } else { needs.remove(at: i) }
+        case "retry":
+            if let p = preparing.firstIndex(where: { $0.id == t.about }) { preparing[p].status = "queued"; preparing[p].error = nil }
+        case "ask":
+            talks[Company.key(t.company ?? ""), default: []].append(TalkRow(who: "you", text: t.text("text") ?? "", at: t.at.timeIntervalSince1970 * 1000, on: t.about))
+        case "settings": if let k = t.text("key") { settings[k] = t.text("value") }
+        case "round", "note", "time": interviews(t, what)
+        default: break
+        }
+    }
+
+    private mutating func interviews(_ t: Tap, _ what: String?) {
+        guard let key = t.company else { return }
+        if what == "off" {
+            for stage in pipeline.stages.keys { pipeline.stages[stage]!.removeAll { Company.key($0.company) == key } }
+            needs.removeAll { $0.companyKey == key }
+            preparing.removeAll { Company.key($0.title) == key }
+            if let n = next, Company.key(n.company) == key { next = nil }
+            return
+        }
+        for stage in pipeline.stages.keys {
+            for i in pipeline.stages[stage]!.indices where Company.key(pipeline.stages[stage]![i].company) == key && !pipeline.stages[stage]![i].rounds.isEmpty {
+                var l = pipeline.stages[stage]![i].rounds
+                let cur = l.firstIndex { !$0.went } ?? l.count - 1
+                switch t.path {
+                case "note": if let n = t.number("n"), l.indices.contains(n - 1) { l[n - 1].note = t.text("text") ?? "" }
+                case "time":
+                    if let at = t.number("at"), !l[cur].went {
+                        l[cur].at = Date(timeIntervalSince1970: Double(at) / 1000)
+                        l[cur].who = t.text("who")?.trimmed ?? l[cur].who
+                    }
+                default:
+                    guard String(cur + 1) == t.saw else { continue }
+                    l[cur].went = true
+                    if what == "next", !l.contains(where: { !$0.went }) { l.append(Round()) }
+                }
+                pipeline.stages[stage]![i].rounds = l
+            }
+        }
+    }
+}

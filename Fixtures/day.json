@@ -1,0 +1,481 @@
+{
+ "at": 1907436300000,
+ "mac": "awake",
+ "scan": {
+  "status": "done",
+  "started": 1907425500000,
+  "finished": 1907429100000,
+  "found": 4,
+  "of": 11,
+  "typical": 3600000
+ },
+ "next": {
+  "company": "Tidewhistle",
+  "role": "Client Success Manager",
+  "at": 1907442000000,
+  "about": "Tidewhistle makes booking software for swim schools. About 40 people.",
+  "stories": [
+   "The bakery chain that almost left",
+   "The week you rebuilt the help pages",
+   "The first client you trained on your own"
+  ],
+  "ask": [
+   "What does a good first 90 days look like?",
+   "How do new schools find you?"
+  ],
+  "who": "Marcus",
+  "joinUrl": "https://meet.example.com/tidewhistle"
+ },
+ "needs": [
+  {
+   "id": "d4b6799afa",
+   "title": "Priya Ramanand · Tidewhistle",
+   "line": "Priya asked if video is okay",
+   "kind": "reply",
+   "url": "https://mail.google.com/mail/u/0/#all/18f0000000000abc",
+   "draft": "Hey Priya, video is great. Thanks!",
+   "wrote": "Hi! Yes it is. You are meeting Marcus next. Is video okay?",
+   "to": "Priya",
+   "via": "gmail",
+   "co": "tidewhistle",
+   "who": "Priya Ramanand",
+   "coName": "Tidewhistle",
+   "home": "tidewhistle"
+  },
+  {
+   "id": "8f961001cb",
+   "title": "Maya Lindqvist, Lanternfish Labs",
+   "line": "Said yes. Send a hello?",
+   "kind": "accepted",
+   "url": "https://www.linkedin.com/in/made-up-maya/",
+   "company": "Lanternfish Labs",
+   "logo": "/jobs/logo/lanternfishlabs.png?v=1",
+   "draft": "Hey Maya, thanks for the add! I just applied for the Customer Success Manager role. Is that one of yours?",
+   "to": "Maya",
+   "via": "linkedin",
+   "co": "lanternfishlabs",
+   "who": "Maya Lindqvist",
+   "coName": "Lanternfish Labs",
+   "home": "lanternfishlabs"
+  },
+  {
+   "id": "e9ff733279",
+   "title": "Desmond Pikeley, Brambleby",
+   "line": "Client Success Lead at Brambleby",
+   "kind": "invite",
+   "url": "https://www.linkedin.com/in/made-up-desmond/",
+   "company": "Brambleby",
+   "logo": "/jobs/logo/brambleby.png?v=1",
+   "via": "linkedin",
+   "co": "brambleby",
+   "who": "Desmond Pikeley",
+   "coName": "Brambleby",
+   "home": "brambleby"
+  },
+  {
+   "id": "thanks0001",
+   "title": "Tidewhistle",
+   "line": "Thank Priya for interview 1",
+   "kind": "followup",
+   "url": "https://mail.google.com/mail/u/0/#all/18f0000000000aaa",
+   "logo": "/jobs/logo/tidewhistle.png?v=1",
+   "draft": "Hey Priya, thanks for the chat! I liked hearing how new schools get going. Talk soon.",
+   "to": "Priya",
+   "via": "gmail",
+   "co": "tidewhistle",
+   "who": "Priya",
+   "coName": "Tidewhistle",
+   "home": "tidewhistle"
+  }
+ ],
+ "fresh": [
+  {
+   "id": "21dd55ff53",
+   "company": "Junipery",
+   "role": "Customer Onboarding Specialist",
+   "pay": "$78,000 to $90,000",
+   "why": "Getting new clients started is most of this job.",
+   "posted": "3h",
+   "how": "Easy Apply",
+   "url": "https://jobs.example.com/junipery/jobs/44000056",
+   "source": "Indeed",
+   "where": "Remote, Canada",
+   "logo": "/jobs/logo/junipery.png?v=1"
+  },
+  {
+   "id": "1d269f31bf",
+   "company": "Quillfox",
+   "role": "Account Manager, Merchants",
+   "pay": "$82,000 to $95,000",
+   "why": "A steady list of shops to look after.",
+   "posted": "1d",
+   "how": "Greenhouse",
+   "url": "https://jobs.example.com/quillfox/jobs/44000056",
+   "source": "Indeed",
+   "where": "Springfield (hybrid)",
+   "logo": "/jobs/logo/quillfox.png?v=1"
+  }
+ ],
+ "pipeline": {
+  "order": [
+   "toApply",
+   "gettingReady",
+   "readyForYou",
+   "applied",
+   "confirmed",
+   "interview",
+   "booked",
+   "offer"
+  ],
+  "counts": {
+   "toApply": 2,
+   "gettingReady": 0,
+   "readyForYou": 0,
+   "applied": 11,
+   "confirmed": 2,
+   "interview": 1,
+   "booked": 1,
+   "offer": 0,
+   "closed": 0
+  },
+  "stages": {
+   "toApply": [
+    "21dd55ff53",
+    "1d269f31bf"
+   ],
+   "gettingReady": [],
+   "readyForYou": [],
+   "applied": [
+    {
+     "company": "Emberlark",
+     "role": "Account Manager",
+     "status": "applied",
+     "at": 1907125200000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000008",
+     "logo": "/jobs/logo/emberlark.png?v=1",
+     "sent": 1907125200000
+    },
+    {
+     "company": "Galepost",
+     "role": "Customer Success Manager",
+     "status": "applied",
+     "at": 1907125200000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000009",
+     "logo": "/jobs/logo/galepost.png?v=1",
+     "sent": 1907125200000
+    },
+    {
+     "company": "Mosswick",
+     "role": "Onboarding Specialist",
+     "status": "applied",
+     "at": 1906866000000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000004",
+     "logo": "/jobs/logo/mosswick.png?v=1",
+     "sent": 1906866000000
+    },
+    {
+     "company": "Beaconberry",
+     "role": "Client Services Manager",
+     "status": "applied",
+     "at": 1906779600000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000005",
+     "logo": "/jobs/logo/beaconberry.png?v=1",
+     "sent": 1906779600000
+    },
+    {
+     "company": "Kitepaper",
+     "role": "Implementation Specialist",
+     "status": "applied",
+     "at": 1906520400000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000006",
+     "logo": "/jobs/logo/kitepaper.png?v=1",
+     "sent": 1906520400000
+    },
+    {
+     "company": "Pebblewick",
+     "role": "Merchant Success",
+     "status": "applied",
+     "at": 1906347600000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000007",
+     "logo": "/jobs/logo/pebblewick.png?v=1",
+     "sent": 1906347600000
+    },
+    {
+     "company": "Inkwillow",
+     "role": "Implementation Specialist",
+     "status": "applied",
+     "at": 1905742800000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f000000000000a",
+     "logo": "/jobs/logo/inkwillow.png?v=1",
+     "quiet": true,
+     "sent": 1905742800000
+    },
+    {
+     "company": "Lumenfold",
+     "role": "Customer Success Manager",
+     "status": "applied",
+     "at": 1905570000000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f000000000000b",
+     "logo": "/jobs/logo/lumenfold.png?v=1",
+     "quiet": true,
+     "sent": 1905570000000
+    },
+    {
+     "company": "Marrowmint",
+     "role": "Client Onboarding Lead",
+     "status": "applied",
+     "at": 1905310800000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f000000000000c",
+     "logo": "/jobs/logo/marrowmint.png?v=1",
+     "quiet": true,
+     "sent": 1905310800000
+    },
+    {
+     "company": "Brambleby",
+     "role": "Account Manager",
+     "status": "applied",
+     "at": 1905051600000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f000000000000d",
+     "logo": "/jobs/logo/brambleby.png?v=1",
+     "quiet": true,
+     "sent": 1905051600000
+    },
+    {
+     "company": "Otterby",
+     "role": "Account Coordinator",
+     "status": "applied",
+     "at": 1904446800000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f000000000000e",
+     "logo": "/jobs/logo/otterby.png?v=1",
+     "quiet": true,
+     "sent": 1904446800000
+    }
+   ],
+   "confirmed": [
+    {
+     "company": "Lanternfish Labs",
+     "role": "Customer Success Manager",
+     "status": "confirmed",
+     "at": 1907125200000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000002",
+     "logo": "/jobs/logo/lanternfishlabs.png?v=1",
+     "sent": 1907038800000
+    },
+    {
+     "company": "Fernhollow",
+     "role": "Partner Onboarding",
+     "status": "confirmed",
+     "at": 1906952400000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000003",
+     "logo": "/jobs/logo/fernhollow.png?v=1",
+     "sent": 1906952400000
+    }
+   ],
+   "interview": [
+    {
+     "company": "Copperwren",
+     "role": "Client Success Associate",
+     "status": "interview",
+     "at": 1907125200000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000001",
+     "logo": "/jobs/logo/copperwren.png?v=1",
+     "sent": 1905829200000,
+     "rounds": [
+      {
+       "at": 1907177100000,
+       "who": "Ines",
+       "note": "",
+       "joinUrl": "",
+       "went": 1
+      }
+     ]
+    }
+   ],
+   "booked": [
+    {
+     "company": "Tidewhistle",
+     "role": "Client Success Manager",
+     "status": "booked",
+     "at": 1907298000000,
+     "url": "https://mail.google.com/mail/u/0/#all/18f0000000000000",
+     "logo": "/jobs/logo/tidewhistle.png?v=1",
+     "pay": "$80,000 to $92,000",
+     "where": "Remote, Canada",
+     "sent": 1906606800000,
+     "cv": "/jobs/file/cvtidewhistle.pdf",
+     "rounds": [
+      {
+       "at": 1907090700000,
+       "who": "Priya",
+       "note": "Easy phone chat. Team of 6. They care about how fast new schools get going.",
+       "joinUrl": "",
+       "went": 1
+      },
+      {
+       "at": 1907442000000,
+       "who": "Marcus",
+       "note": "",
+       "joinUrl": "https://meet.example.com/tidewhistle"
+      }
+     ],
+     "prep": {
+      "about": "Tidewhistle makes booking software for swim schools. About 40 people.",
+      "stories": [
+       "The bakery chain that almost left",
+       "The week you rebuilt the help pages",
+       "The first client you trained on your own"
+      ],
+      "ask": [
+       "What does a good first 90 days look like?",
+       "How do new schools find you?"
+      ]
+     }
+    }
+   ],
+   "offer": [],
+   "closed": []
+  }
+ },
+ "week": {
+  "applied": 0,
+  "goal": "3-5"
+ },
+ "art": {
+  "small": "/jobs/art/dusk-small.png?v=40a",
+  "medium": "/jobs/art/dusk-medium.png?v=40a",
+  "large": "/jobs/art/dusk-large.png?v=40a",
+  "extraLarge": "/jobs/art/dusk-extraLarge.png?v=40a",
+  "extraWide": "/jobs/art/dusk-extraWide.png?v=40a",
+  "phone": "/jobs/art/dusk-phone.jpg?v=40a"
+ },
+ "tod": "dusk",
+ "weather": {
+  "code": null,
+  "kind": "cloud",
+  "tempC": 17
+ },
+ "done": [
+  {
+   "at": 1907429100000,
+   "text": "Added Lucas Okonjo"
+  },
+  {
+   "at": 1907342700000,
+   "text": "Applied to Fernhollow"
+  }
+ ],
+ "talks": {},
+ "mailAt": 1907435100000,
+ "preparing": [],
+ "settings": {},
+ "linkedin": {
+  "note": "",
+  "wait": ""
+ },
+ "queueWait": "",
+ "folk": [
+  {
+   "name": "Maya Lindqvist",
+   "title": "Talent Partner",
+   "co": "Lanternfish Labs",
+   "state": "yes",
+   "asked": 1907177100000,
+   "yes": 1907427660000,
+   "id": "644a8cd3a1",
+   "home": "lanternfishlabs",
+   "logo": "/jobs/logo/lanternfishlabs.png?v=1"
+  },
+  {
+   "name": "Theo Marchetti",
+   "title": "Head of Customer Success",
+   "co": "Mosswick",
+   "state": "wrote",
+   "asked": 1907004300000,
+   "yes": 1907090700000,
+   "wrote": 1907263500000,
+   "text": "Hey Theo, thanks for the add! I put in for the Onboarding role. How big is the team?",
+   "id": "80bd3594b0",
+   "home": "mosswick",
+   "logo": "/jobs/logo/mosswick.png?v=1"
+  },
+  {
+   "name": "Priya Ramanand",
+   "title": "Recruiter",
+   "co": "Tidewhistle",
+   "state": "back",
+   "asked": 1906745100000,
+   "yes": 1906831500000,
+   "wrote": 1906917900000,
+   "back": 1907425500000,
+   "text": "Hey Priya, thanks for the add! I just applied for the Client Success role. Is that one of yours?",
+   "reply": "Hi! Yes it is. You are meeting Marcus next. Is video okay?",
+   "id": "b3c73a5d35",
+   "home": "tidewhistle",
+   "logo": "/jobs/logo/tidewhistle.png?v=1"
+  },
+  {
+   "name": "Lucas Okonjo",
+   "title": "Director, Customer Success",
+   "co": "Lanternfish Labs",
+   "state": "asked",
+   "asked": 1907263500000,
+   "id": "1afeab613b",
+   "home": "lanternfishlabs",
+   "logo": "/jobs/logo/lanternfishlabs.png?v=1"
+  },
+  {
+   "name": "Hana Sorley",
+   "title": "Talent Acquisition",
+   "co": "Fernhollow",
+   "state": "asked",
+   "asked": 1907090700000,
+   "id": "05d4b0a67e",
+   "home": "fernhollow",
+   "logo": "/jobs/logo/fernhollow.png?v=1"
+  },
+  {
+   "name": "Gus Whitlow",
+   "title": "VP Customer Experience",
+   "co": "Fernhollow",
+   "state": "asked",
+   "asked": 1907090700000,
+   "id": "75a497ad8b",
+   "home": "fernhollow",
+   "logo": "/jobs/logo/fernhollow.png?v=1"
+  },
+  {
+   "name": "Imani Drakewood",
+   "title": "Recruiter",
+   "co": "Beaconberry",
+   "state": "asked",
+   "asked": 1906917900000,
+   "id": "e46d06f474",
+   "home": "beaconberry",
+   "logo": "/jobs/logo/beaconberry.png?v=1"
+  },
+  {
+   "name": "Nell Abernethie",
+   "title": "People Team",
+   "co": "Pebblewick",
+   "state": "asked",
+   "asked": 1906485900000,
+   "id": "543b3a39a9",
+   "home": "pebblewick",
+   "logo": "/jobs/logo/pebblewick.png?v=1"
+  }
+ ],
+ "mail": [
+  {
+   "at": 1906658700000,
+   "from": "Tidewhistle Hiring",
+   "text": "Thanks for applying to Client Success Manager. We read every application.",
+   "co": "tidewhistle"
+  },
+  {
+   "at": 1907349900000,
+   "from": "Tidewhistle Hiring",
+   "text": "You are booked for a video call with Marcus. The link is in the invite.",
+   "co": "tidewhistle"
+  }
+ ]
+}
