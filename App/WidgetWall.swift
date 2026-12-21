@@ -9,8 +9,9 @@ struct WidgetWall: View {
         VStack(spacing: 20) {
             if let s = store.shown {
                 face(Glance(at: s.at + 240, state: s, heard: s.at))
+                LargeFace(glance: Glance(at: s.at + 240, state: s, heard: s.at)) { AgainFace() } key: { ActFace(act: $0) }
+                    .background(WideForest(time: s.timeOfDay, tall: true)).frame(width: 364, height: 382).clipShape(RoundedRectangle(cornerRadius: 24))
                 face(Glance(at: s.at + 7500, state: s, heard: s.at, reached: false))
-                face(Glance(at: s.at, hasAddress: false))
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("wall")

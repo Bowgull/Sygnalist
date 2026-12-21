@@ -188,6 +188,22 @@ func feed() {
     let clear = state(fixture("clear"))!; same(clear.today(now: clear.at).feed(now: clear.at), [], "nothing waiting, nothing listed")
 }
 
+/// The large widget: the same list, with keys.
+func actingFeed() {
+    let s = state(fixture("today"))!, now = s.at, look = s.today(now: now).feed(now: now), act = s.today(now: now).feed(now: now, acting: true)
+    check(look.allSatisfy(\.acts.isEmpty), "medium is only for looking")
+    same(act.map(\.title).filter { t in look.contains { $0.title == t } }, look.map(\.title).filter { $0 != "People to add" }.filter { t in act.contains { $0.title == t } }, "the same order")
+    func keys(_ title: String) -> [String] { act.first { $0.title == title }?.acts.map(\.word) ?? ["missing"] }
+    same(keys("Owen Castlebury"), ["Open"], "a new message"); same(keys("Priya Ramanand"), ["Approve"], "a short answer"); same(act.first { $0.title == "Priya Ramanand" }!.line, "You: Hey Priya, video is great. Thanks!", "shown whole")
+    same(keys("Desmond Pikeley"), ["Accept", "Pass"], "an invite"); same(keys("Silas Merrowby"), ["Add", "Pass"], "someone to add, by name"); same(keys("Cinderbell"), ["Apply"], "a finished resume"); same(keys("Maplewhim"), [], "one with questions has no key")
+    same(act.first { $0.title == "Maplewhim" }!.place, .questions(s.needs.first { $0.title == "Maplewhim" }!.id), "it opens the sheet"); same(keys("Customer Onboarding Specialist"), ["Resume", "Skip"], "a job")
+    let long = state(edited("today") { o in o["needs"] = (o["needs"] as! [[String: Any]]).map { var c = $0; if c["who"] as? String == "Priya Ramanand" { c["draft"] = String(repeating: "word ", count: 40) }; return c } })!
+    same(long.today(now: now).feed(now: now, acting: true).first { $0.title == "Priya Ramanand" }!.acts, [], "never a yes to a message he can't read to the end")
+    for l in act { same(Place(l.place.url), l.place, "the link finds its way back") }
+    check(Place(URL(string: "https://card/x")!) == nil && Place(URL(string: "sygnalist://nope/x")!) == nil && Place(URL(string: "sygnalist://card")!) == nil, "nothing else opens anything")
+    let tap = act.first { $0.title == "Priya Ramanand" }!.acts[0].tap; same(try? JSONDecoder().decode(Tap.self, from: JSONEncoder().encode(tap)), tap, "a key carries its whole tap")
+}
+
 /// The alerts the phone sets ahead for itself.
 func reminders() {
     let s = state(fixture("today"))!, at = s.next!.at

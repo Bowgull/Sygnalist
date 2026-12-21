@@ -6,6 +6,11 @@ import WidgetKit
 /// The widget asks the Mac itself. It shares nothing with the app, so it carries its own copy of the address.
 struct Asker: TimelineProvider {
     private static let files = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    /// One for the whole widget: the list and the keys run in the same place.
+    static let box = Outbox(file: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("taps.json"))
+    static var mac: Mac? { Mac(address: Bundle.main.object(forInfoDictionaryKey: "MacAddress") as? String ?? "") }
+    /// What didn't make it, until the next tap or an hour has gone.
+    static let trouble = files.appendingPathComponent("trouble.txt")
     private static let shelf = Shelf(file: files.appendingPathComponent("state.json"))
     /// Not oftener than iOS allows: about 40 to 70 times a day.
     private static let every: TimeInterval = 20 * 60
@@ -25,16 +30,22 @@ struct Asker: TimelineProvider {
 
     private func ask() async -> Glance {
         var g = Glance(at: Date())
-        let address = Bundle.main.object(forInfoDictionaryKey: "MacAddress") as? String ?? ""
-        guard let mac = Mac(address: address) else { g.hasAddress = false; return g }
+        guard let mac = Asker.mac else { g.hasAddress = false; return g }
+        await Asker.send(to: mac)               // anything that waited for the Mac goes first
         do {
             let data = try await mac.answer()
             g.state = try MacState.read(data)
             try? Asker.shelf.keep(data)
         } catch { g.reached = false; g.state = Asker.shelf.read() }
         g.heard = g.state?.at
-        for name in Set((g.state?.today(now: g.at).feed(now: g.at) ?? []).prefix(2).compactMap(\.logo)) { g.logos[name] = await logo(name, mac) }
+        g.state = g.state?.applying(await Asker.box.waiting, now: g.at)
+        if let kept = try? FileManager.default.attributesOfItem(atPath: Asker.trouble.path)[.modificationDate] as? Date, g.at.timeIntervalSince(kept) < 3600 { g.trouble = try? String(contentsOf: Asker.trouble) }
+        for name in Set((g.state?.today(now: g.at).feed(now: g.at, acting: true) ?? []).prefix(6).compactMap(\.logo)) { g.logos[name] = await logo(name, mac) }
         return g
+    }
+    static func send(to mac: Mac) async {
+        let news = await box.flush(to: mac), bad = news.refused + news.bad
+        if let last = bad.last { try? ("Didn't work: " + last.title).write(to: trouble, atomically: true, encoding: .utf8) }
     }
     private func logo(_ name: String, _ mac: Mac) async -> Data? {
         let file = Asker.files.appendingPathComponent(String(name.map { $0.isLetter || $0.isNumber ? $0 : "_" }))
@@ -52,6 +63,35 @@ struct AskAgain: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
+/// A key on a row. It carries the whole tap as he saw it, so what he said yes to is what goes, or nothing does.
+struct Act: AppIntent {
+    static let title: LocalizedStringResource = "Act"
+    static let isDiscoverable = false
+    @Parameter(title: "Tap") var tap: String
+    init() {}
+    init(_ tap: Tap) { self.tap = (try? JSONEncoder().encode(tap)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+    func perform() async throws -> some IntentResult {
+        try? FileManager.default.removeItem(at: Asker.trouble)
+        let made = try JSONDecoder().decode(Tap.self, from: Data(tap.utf8))
+        try await Asker.box.add(made)                 // written down first: no Mac right now means it goes next time
+        if let mac = Asker.mac { await Asker.send(to: mac) }
+        return .result()
+    }
+}
+
+struct Large: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "large", provider: Asker()) { e in
+            LargeFace(glance: e.glance) { Button(intent: AskAgain()) { AgainFace() }.buttonStyle(.plain).accessibilityLabel("Ask the Mac again") } key: { act in
+                Button(intent: Act(act.tap)) { ActFace(act: act) }.buttonStyle(.plain).accessibilityLabel(act.tap.title)
+            }
+            .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night, tall: true) }
+        }
+        .configurationDisplayName("Sygnalist").description("What needs you, with keys.")
+        .supportedFamilies([.systemLarge]).contentMarginsDisabled()
+    }
+}
+
 struct Medium: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "medium", provider: Asker()) { e in
@@ -63,4 +103,11 @@ struct Medium: Widget {
     }
 }
 
-@main struct Widgets: WidgetBundle { var body: some Widget { Medium() } }
+@main struct Widgets: WidgetBundle {
+    var body: some Widget {
+        Medium()
+        #if !TESTBUILD
+        Large()
+        #endif
+    }
+}

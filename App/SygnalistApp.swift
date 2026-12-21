@@ -43,6 +43,7 @@ struct Root: View {
             #endif
             WoodFrame()
         }
+        .onOpenURL { if let p = Place($0) { store.go(p) } }
         .task(id: phase == .active && store.hasAddress) { if phase == .active, store.hasAddress { await store.watch() } }
         .onChange(of: phase) { if $0 == .background { Finish.run(store); Finish.tellWidgets() } else if $0 == .active { store.moved(to: SygnalistApp.address) } }
     }

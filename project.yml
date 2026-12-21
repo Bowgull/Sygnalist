@@ -36,6 +36,8 @@ targets:
         # Empty here for good. tools/add-address.sh fills it in on his own Mac.
         MacAddress: ""
         UILaunchScreen: { }
+        # Only for the widget's rows: they open the app at that card.
+        CFBundleURLTypes: [{ CFBundleURLName: com.bowgull.sygnalist, CFBundleURLSchemes: [sygnalist] }]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false

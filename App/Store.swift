@@ -65,6 +65,25 @@ enum Tray: Identifiable, Equatable {
     /// Changed in the phone's Settings while the app was away.
     func moved(to address: String) { if !frozen, let new = Mac(address: address), new.address != mac?.address { use(new) } }
 
+    /// From a row on the widget. It only ever opens something, never says yes to anything.
+    func go(_ place: Place) {
+        tray = nil; path = []; tab = 0
+        let card: (String) -> Card? = { id in self.shown?.needs.first { $0.id == id } }
+        switch place {
+        case .today: break
+        case .company(let key): if shown?.company(key, at: now) != nil { path = [key] }
+        case .job(let id): opened.job = id
+        case .questions(let id): if let c = card(id) { open = (id, c.group); if c.answers?.isEmpty == false { tray = .questions(card: id) } }
+        case .card(let id):
+            guard let c = card(id) else { return }
+            switch c.kind {
+            case .resume: open = (id, c.group)
+            case .people: opened.adders = true; opened.adder = id
+            default: opened.person = id
+            }
+        }
+    }
+
     // MARK: Reading
 
     func load() { Task { await read() } }
