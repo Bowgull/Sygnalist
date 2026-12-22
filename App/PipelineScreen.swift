@@ -48,9 +48,9 @@ struct PipelineList: View {
     @ViewBuilder private func trail(_ t: Trail) -> some View {
         ForEach(t.legs) { leg in
             HStack(alignment: .top, spacing: 14) {
-                // The path runs from this lantern to the next one down.
+                // The path runs from this dot to the next one down.
                 VStack(spacing: 4) {
-                    Lamp(lit: leg.lit)
+                    Circle().fill(leg.lit ? Look.brass : Color(hex: 0x4A4A7E)).frame(width: 11, height: 11).padding(.top, 9)
                     if leg.id != t.legs.last?.id { Dots(vertical: true).stroke(leg.lit ? Look.brass : Color(hex: 0x4A4A7E), style: Dots.style).frame(width: 3).frame(maxHeight: .infinity) }
                 }
                 .frame(width: 24)

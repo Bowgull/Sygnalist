@@ -59,8 +59,8 @@ final class Screens: Driver {
         reach(any("folded-job-ddd6cab933")).tap(); gone(any("folded-job-ddd6cab933"), "that job is laid out"); XCTAssert(any("folded-job-21dd55ff53").exists); shot("today-another-job")
     }
     func testTalking() {
-        open("today"); tab("Pipeline").tap(); settle(); XCTAssert(text("Talking").exists)
-        company("velvetpine"); XCTAssert(text("Their move.").exists); XCTAssert(text("No application yet").exists); shot("company-talking")
+        open("today"); tab("Pipeline").tap(); settle(); XCTAssertFalse(text("Talking").exists, "no Talking group: it's outreach, not a stage")
+        any("find").tap(); any("find").typeText("Velvet"); settle(); company("velvetpine"); XCTAssert(text("Their move.").exists); XCTAssert(text("No application yet").exists); shot("company-talking")
     }
     func testAgency() {
         open("today"); tab("Pipeline").tap(); settle()
@@ -249,6 +249,20 @@ final class Prep: Driver {
     }
 }
 
+final class NoDeadEnds: Driver {
+    /// A stopped row opens to say why, and only goes again or away when he says so.
+    func testStuck() {
+        open("today")
+        reach(any("stuck-prep000001")).tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "a tap opens why, it doesn't rerun"); shot("stuck-making")
+        XCTAssert(any("try-again").exists, "the Mac said another go can work"); any("take-out").tap()
+        XCTAssert(text("Tap again").waitForExistence(timeout: 2), "the first tap only arms it"); shot("stuck-take-out-armed")
+        any("take-out").tap(); gone(any("why"), "two taps take it out")
+        reach(any("resume-plumtrail")).tap(); settle(); reach(any("take-out")); shot("stuck-resume")
+        let q = any("sending-otterby"); if q.exists { reach(q).tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "in line says why"); shot("stuck-queued"); closeTray() }
+        tab("Pipeline").tap(); settle(); XCTAssertFalse(text("Talking").exists, "no Talking group"); shot("pipeline-no-talking")
+    }
+}
+
 final class FourMore: Driver {
     /// Due soon with its countdowns, an interview added by hand, reposted jobs, and a cover letter only when the form asks.
     func testFourMore() {
@@ -284,6 +298,7 @@ final class Access: Driver {
         }
         for f in found { print("AUDIT", f) }
     }
+    // Known flaky on GitHub's runners (2026-12-22): Xcode's audit sometimes gives up with "Audit failed to complete in time". A rerun passes; a real problem names the element.
     func testAudit() throws {
         guard #available(iOS 17.0, *) else { throw XCTSkip("needs iOS 17") }
         open("today"); try audit("today"); drag(from: 0.8, to: 0.2); try audit("today 2")

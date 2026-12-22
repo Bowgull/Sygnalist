@@ -110,7 +110,8 @@ final class FixtureWire: Wire, @unchecked Sendable {
             default: return false
             }
             l["rows"] = rows; state["line"] = l
-        case "act": guard let n else { return false }; needs.remove(at: n)
+        case "act":
+            if let n { needs.remove(at: n) } else if let i = making.firstIndex(where: { $0["id"] as? String == id }) { making.remove(at: i) } else { return false }
         case "approve": guard n != nil else { return false }; set("send", "state", "sending")
         case "change": guard let n else { return false }; needs[n]["draft"] = b["text"]
         case "okresume": guard n != nil else { return false }; set("ok", "pdf", true)

@@ -52,7 +52,7 @@ struct TalkCard: View {
             if let wrote = card.wrote { Say(text: wrote, who: .them) } else if let yes = who.yes {
                 Text("Connected " + Words.since(yes, now: store.now)).font(.rf(14, .semibold)).foregroundColor(Look.leaf).padding(.top, 8).padding(.leading, 50)
             }
-            if card.wrote == nil, card.talkStep != .approve, card.talkStep != .sending, let line = card.line, line != who.line {
+            if card.wrote == nil, card.kind == .accepted || (card.talkStep != .approve && card.talkStep != .sending), let line = card.line, line != who.line {
                 Text(line).font(.rf(14, .semibold)).foregroundColor(Look.leaf).padding(.top, 8).padding(.leading, 50)
             }
             if let draft = card.draft { Say(text: draft, who: card.talkStep == .sending ? .me : .draft) }
@@ -155,7 +155,10 @@ struct NewMessage: View {
     @EnvironmentObject private var store: Store
     var body: some View {
         Sheet(padding: 10) {
-            Button { store.tap(.open(card)) } label: {
+            Button {
+                // Once it has stopped, a tap shows why. It never just starts the reading again.
+                if case .unread(_?)? = card.talkStep { Buzz.key(); store.tray = .stuck(id: card.id) } else { store.tap(.open(card)) }
+            } label: {
                 HStack(spacing: 10) {
                     Logo(named: card.logo)
                     VStack(alignment: .leading, spacing: 0) {
@@ -398,6 +401,7 @@ struct ApplyBody: View {
     var card: Card
     @EnvironmentObject private var store: Store
     @State private var allGaps = false
+    @State private var twice = Twice()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -485,15 +489,30 @@ struct ApplyBody: View {
                 }
                 .padding(.top, 10)
             } else if b.move == .again { send("Try again", left) }
+            takeOut
         case .stopped(let text, let more, let canRetry, let left)?:
             why(text)
             ForEach(more, id: \.self) { Text($0).font(.rf(15)) }
             if canRetry { send("Try again", left) } else { applied("I applied") }
+            takeOut
         case .send(let left)?: send("Send application", left)
         case nil: EmptyView()
         }
     }
 
+    /// A stopped one is never a dead end: two taps take it off his list.
+    private var takeOut: some View {
+        let armed = twice.isArmed("out", at: Date())
+        return Button { if twice.tap("out", at: Date()) { store.tap(.putAway(card, .drop)) } else { Buzz.key() } } label: {
+            HStack(spacing: 8) { IconView(.x); Text(armed ? "Tap again to take it out" : "Take out").lineLimit(1).minimumScaleFactor(0.75) }
+        }
+        .buttonStyle(KeyStyle(kind: armed ? .rust : .no, wide: true)).padding(.top, 10).accessibilityIdentifier("take-out")
+        .task(id: twice) {
+            guard twice.key != nil else { return }
+            try? await Task.sleep(nanoseconds: UInt64(Twice.holds * 1e9))
+            if !Task.isCancelled { twice.off() }
+        }
+    }
     /// The one key here that sends something to a company. Big and gold.
     @ViewBuilder private func send(_ word: String, _ left: Int) -> some View {
         Button { store.tap(.applyForMe(card)) } label: { HStack(spacing: 8) { IconView(.send, size: 22); Text(word).font(.rf(19, .heavy)) }.padding(.vertical, 5) }
@@ -612,7 +631,8 @@ struct MakingRow: View {
     @EnvironmentObject private var store: Store
     var body: some View {
         if making.hasFailed {
-            Button { store.tap(.retry(making)) } label: { WorkRow(logo: making.logo, title: making.title, line: making.problem, bad: true, tag: .stop) }.buttonStyle(RowStyle())
+            Button { Buzz.key(); store.tray = .stuck(id: making.id) } label: { WorkRow(logo: making.logo, title: making.title, line: making.problem, bad: true, tag: .stop) }.buttonStyle(RowStyle())
+                .accessibilityHint("Opens why it stopped").accessibilityIdentifier("stuck-" + making.id)
         } else if making.isMaking {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 WorkRow(logo: making.logo, title: making.title, line: making.doing + (making.startedAt.map { " " + Words.timer($0, now: store.now) } ?? ""), tag: .make, part: making.part(now: store.now))
@@ -628,9 +648,9 @@ struct SendingRow: View {
     @EnvironmentObject private var store: Store
     var body: some View {
         let going = card.apply?.state != "queued"
-        Button { store.path.append(card.companyKey) } label: {
+        Button { if going { store.path.append(card.companyKey) } else { Buzz.key(); store.tray = .stuck(id: card.id) } } label: {
             WorkRow(logo: card.logo, title: card.title, line: card.apply?.sure == true ? "Making sure it went" : going ? card.role ?? "" : store.shown?.waitReason(linkedin: false) ?? card.role ?? "In line to apply", tag: card.tag)
         }
-        .buttonStyle(RowStyle())
+        .buttonStyle(RowStyle()).accessibilityIdentifier("sending-" + card.companyKey)
     }
 }

@@ -124,20 +124,20 @@ struct PrepRow: View {
                 if let s {
                     HStack(spacing: 7) { StoryTile(story: s, size: 22); Text(s.name) }.font(.rf(15, .semibold)).foregroundColor(onPaper ? Look.rust : Look.lilac).padding(.top, 7)
                 }
-                if n > 0 { Lanterns(n: n).padding(.top, 7) }
+                if n > 0 { ReadyWords(n: n).padding(.top, 5) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !onPaper { IconView(.next).foregroundColor(Look.lilac) }
         }
         .padding(.vertical, 14).frame(minHeight: 44)
         .accessibilityElement(children: .combine)
-        .accessibilityValue([lead ? "Lead with this" : nil, n > 0 ? "\(n) of 3 lanterns" : nil].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([lead ? "Lead with this" : nil, n > 0 ? "\(n) of 3 ready" : nil].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
-struct Lanterns: View {
+struct ReadyWords: View {
     var n: Int
-    var body: some View { HStack(spacing: 3) { ForEach(0..<3, id: \.self) { Lamp(lit: $0 < n, scale: 2) } }.accessibilityLabel("\(n) of 3 lanterns") }
+    var body: some View { Text("\(n) of 3 ready").font(.rf(14, .bold)).foregroundColor(n == 3 ? Look.leaf : Look.lamp) }
 }
 
 /// The gold ribbon: a question he leads with. Off, it is plain paper.
@@ -427,7 +427,7 @@ struct PrepTray: View {
                         .buttonStyle(KeyStyle(kind: .claude, wide: true)).accessibilityLabel("Talk to Claude").accessibilityIdentifier("claude")
                     ForEach(1...3, id: \.self) { n in
                         Button { Buzz.key(); store.tap(.prepLit(key, w, i, n)) } label: {
-                            VStack(spacing: 4) { HStack(spacing: 2) { ForEach(0..<n, id: \.self) { _ in Lamp(lit: true, scale: 2) } }; Text(["Shaky", "Close", "Got it"][n - 1]).lineLimit(1).minimumScaleFactor(0.7) }
+                            VStack(spacing: 4) { Text(["Shaky", "Close", "Got it"][n - 1]).lineLimit(1).minimumScaleFactor(0.7) }
                         }
                         .buttonStyle(KeyStyle(kind: .plate, lit: lit == n, wide: true))
                         .accessibilityLabel(["Shaky", "Close", "Got it"][n - 1]).accessibilityAddTraits(lit == n ? [.isSelected] : []).accessibilityIdentifier("lit-\(n)")
@@ -576,7 +576,7 @@ struct PrepTray: View {
                         if !intro.path.isEmpty {
                             HStack(alignment: .top, spacing: 0) {
                                 ForEach(Array(intro.path.enumerated()), id: \.offset) { n, x in
-                                    VStack(spacing: 8) { Lamp(lit: n == 1 || n == 2, scale: 3); Text(x).font(.rf(14, .semibold)).multilineTextAlignment(.center).padding(.horizontal, 4) }
+                                    VStack(spacing: 8) { Text("\(n + 1)").font(.rf(18, .heavy)).foregroundColor(n == 1 || n == 2 ? Look.lamp : Look.lilac); Text(x).font(.rf(14, .semibold)).multilineTextAlignment(.center).padding(.horizontal, 4) }
                                         .frame(maxWidth: .infinity)
                                 }
                             }

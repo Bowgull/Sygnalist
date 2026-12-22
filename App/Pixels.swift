@@ -32,13 +32,6 @@ struct PixelArt: View {
 }
 
 enum Art {
-    static let lampLit = lamp(["o": 0x120803, "b": 0xB8924C, "G": 0xFFB84A, "W": 0xFFF1B0])
-    static let lampDark = lamp(["o": 0x120803, "b": 0x5B5470, "G": 0x2C2B52, "W": 0x3D3C6C])
-    private static func lamp(_ c: [Character: UInt32]) -> Pixels {
-        let p = Pixels(8, 9)
-        p.rows(["...oo...", "..obbo..", ".obbbbo.", ".oGGGGo.", ".oGWWGo.", ".oGWWGo.", ".oGGGGo.", ".obbbbo.", "..oooo.."], c)
-        return p
-    }
     static let bubble: Pixels = {
         let p = Pixels(11, 9)
         p.rows([".ooooooooo.", "ohhhhhhhhho", "obbbbbbbbbo", "obdbbdbbdbo", "obbbbbbbbbo", ".oobbooooo.", "..obbo.....", "..obo......", "..oo......."],
@@ -84,16 +77,13 @@ enum Art {
         return p
     }
 
-    /// The post the interview sign hangs from, with its lantern.
+    /// The post the interview sign hangs from.
     static let post: Pixels = {
         let p = Pixels(70, 36), px = 1
         p.box(px + 59, 0, 7, 35, 0x0A0604); p.box(px + 60, 0, 1, 35, 0x6A4828); p.box(px + 61, 0, 2, 35, 0x4A3018); p.box(px + 63, 0, 1, 35, 0x33200F)
         p.box(px - 1, 2, 62, 5, 0x0A0604); p.box(px, 3, 60, 1, 0x7A5632); p.box(px, 4, 60, 1, 0x5A3A1E); p.box(px, 5, 60, 1, 0x33200F)
-        for y in stride(from: 7, to: 10, by: 2) { for x in [14, 54, 5] { p.set(px + x, y, 0x8A6A34) } }
+        for y in stride(from: 7, to: 10, by: 2) { for x in [14, 54] { p.set(px + x, y, 0x8A6A34) } }
         p.box(px + 11, 10, 48, 15, 0x120803); p.box(px + 12, 11, 46, 13, 0x4A2C16); p.box(px + 12, 11, 46, 1, 0x7A4A22); p.box(px + 12, 23, 46, 1, 0x2A180A)
-        let lx = px + 2, ly = 10
-        p.box(lx, ly, 7, 2, 0x120803); p.box(lx + 1, ly, 5, 1, 0xB8924C); p.box(lx - 1, ly + 2, 9, 9, 0x120803); p.box(lx, ly + 3, 7, 7, 0xFFC860)
-        p.box(lx + 2, ly + 4, 3, 5, 0xFFF1B0); p.box(lx + 3, ly + 3, 1, 7, 0x5A3E1C); p.box(lx, ly + 6, 7, 1, 0x5A3E1C); p.box(lx - 1, ly + 11, 9, 2, 0x120803); p.box(lx, ly + 11, 7, 1, 0xB8924C)
         return p
     }()
 
@@ -150,13 +140,4 @@ struct WoodFrame: View {
     }
 }
 
-struct Lamp: View {
-    var lit: Bool
-    var scale: CGFloat = 3
-    var body: some View {
-        PixelArt(pixels: lit ? Art.lampLit : Art.lampDark, scale: scale)
-            .shadow(color: lit ? Color(hex: 0xFFB84A).opacity(0.75) : .clear, radius: 7)
-            .accessibilityHidden(true)
-    }
-}
 struct TalkBubble: View { var body: some View { PixelArt(pixels: Art.bubble, scale: 2).accessibilityHidden(true) } }

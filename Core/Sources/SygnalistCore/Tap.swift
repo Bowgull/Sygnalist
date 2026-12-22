@@ -139,7 +139,7 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     }
     /// 1 Shaky, 2 Close, 3 Got it. 0 clears it.
     public static func prepLit(_ co: String, _ part: PrepSheet.Part, _ i: Int, _ n: Int) -> Tap {
-        Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "lit": .object(["i": .number(i), "n": .number(max(0, min(3, n)))])], title: "Your lanterns")
+        Tap("prepmine", ["co": .text(co), "w": .text(part.rawValue), "lit": .object(["i": .number(i), "n": .number(max(0, min(3, n)))])], title: "How ready you are")
     }
     /// Claude's line, kept as his words. Empty clears it.
     public static func prepWords(_ co: String, _ part: PrepSheet.Part, _ i: Int, _ text: String) -> Tap {
@@ -186,6 +186,10 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public static func atComputer(_ card: Card) -> Tap? {
         guard card.pdf != nil, case .atComputer(left: 0, _)? = card.applyStep else { return nil }
         return Tap("atcomputer", ["id": .text(card.id)], title: "Email about " + card.title)
+    }
+    /// Take out something the Mac couldn't finish. The same put-away as a card's.
+    public static func takeOut(_ making: Making, at: Date = Date()) -> Tap {
+        Tap("act", ["id": .text(making.id), "what": .text("drop"), "title": .text(String(making.title.prefix(60)))], title: making.title, undo: true, at: at)
     }
     public static func retry(_ making: Making) -> Tap { Tap("retry", ["id": .text(making.id)], title: making.title) }
 

@@ -28,6 +28,7 @@ struct TrayView: View {
             case .due(let id): if let d = store.shown?.due.first(where: { $0.id == id }) { DueTray(due: d) } else { Gone() }
             case .cover(let id): if let c = store.shown?.needs.first(where: { $0.id == id }), c.cover != nil { CoverTray(card: c) } else { Gone() }
             case .addInterview: AddInterviewTray()
+            case .stuck(let id): StuckTray(id: id)
             }
         }
         .foregroundColor(Look.ink).padding(.horizontal, 16).padding(.top, 26).padding(.bottom, 12)

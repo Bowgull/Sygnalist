@@ -335,8 +335,8 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
         case "resume": return "Making your resume"
         case "people": return "Finding people"
         case "prep": return "Making your prep sheet"
-        case "reply": return "Writing the reply"
-        case "followup": return "Writing the follow-up"
+        case "reply": return "Drafting the reply"
+        case "followup": return "Drafting the follow-up"
         default: return "Working on it"
         }
     }
@@ -346,10 +346,13 @@ public struct Making: Codable, Equatable, Identifiable, Sendable {
         guard isMaking, let startedAt else { return 0 }
         return min(0.96, max(0, now.timeIntervalSince(startedAt) / max(1, (typical ?? 180_000) / 1000)))
     }
+    /// Why it stopped, in the Mac's words. A tap opens it; it never just runs it again.
     public var problem: String {
-        guard let error = error.nonEmpty else { return "Couldn't do it. Tap to try again" }
-        return error.replacingOccurrences(of: #"\.?\s*Tap to try again\.?$"#, with: "", options: .regularExpression) + ". Tap to try again"
+        guard let error = error.nonEmpty else { return "The Mac couldn't do it" }
+        return error.replacingOccurrences(of: #"\.?\s*Tap to try again\.?$"#, with: "", options: .regularExpression)
     }
+    /// Only when the Mac says another go can work.
+    public var canRetry: Bool { error?.range(of: "try again", options: .caseInsensitive) != nil }
 }
 
 public struct TalkRow: Codable, Equatable, Sendable {

@@ -127,7 +127,7 @@ struct CompanyPage: View {
     private func calm(_ text: String) -> some View { Text(text).font(.rf(20, .bold)).foregroundColor(Look.cream).padding(.top, 20).padding(.bottom, 8) }
 }
 
-/// Resume, Applied, Interview, Offer. The lantern hangs where it is now.
+/// Resume, Applied, Interview, Offer. The big dot is where it is now.
 struct Steps: View {
     var company: Company
     var body: some View {
@@ -140,7 +140,7 @@ struct Steps: View {
                             Dots(vertical: false).stroke(i <= at ? Look.brass : Color(hex: 0x4A4A7E), style: Dots.style).opacity(i == 0 ? 0 : 1)
                             Dots(vertical: false).stroke(i < at ? Look.brass : Color(hex: 0x4A4A7E), style: Dots.style).opacity(i == Company.steps.count - 1 ? 0 : 1)
                         }
-                        if i == at { Lamp(lit: true) } else { Circle().fill(i < at ? Look.brass : Color(hex: 0x4A4A7E)).frame(width: 9, height: 9) }
+                        if i == at { Circle().fill(Look.lamp).overlay(Circle().stroke(Color(hex: 0x120803), lineWidth: 2)).frame(width: 15, height: 15) } else { Circle().fill(i < at ? Look.brass : Color(hex: 0x4A4A7E)).frame(width: 9, height: 9) }
                     }
                     .frame(height: 27)
                     // Its word may be wider than its share of the path.

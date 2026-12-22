@@ -165,7 +165,7 @@ func questions() {
 /// Someone who finds him jobs.
 func agencies() {
     let s = state(fixture("today"))!, t = Trail(s.companies(at: s.at), now: s.at)
-    same(t.legs.map(\.title), ["Interview", "Talking", "Getting ready", "Applied"], "agencies are not on the trail")
+    same(t.legs.map(\.title), ["Interview", "Getting ready", "Applied"], "agencies are not on the trail")
     same(s.agencies.count, 2, "two"); let a = s.agencies[0], b = s.agencies[1]
     same([a.line, b.line], ["Philippa Sorrel", "Not signed up yet"], "who he knows there"); same([a.stands(s.at), b.stands(s.at)], ["You signed up 12 days ago", "Not signed up yet"], "how it stands")
     same(a.jobs.map(\.name), ["Copperwren", "Onboarding Manager"], "the jobs that came through"); same(b.at, nil, "no day is never today")
@@ -232,7 +232,11 @@ func connections() {
 func ruledOut() {
     let s = state(fixture("today"))!, t = s.today(now: s.at)
     let failed = t.making.first { $0.company == "Copperwren" }!
-    same(failed.problem, "The page didn't load. Tap to try again", "what stopped can go again"); same(Tap.retry(failed).path, "retry", "with a tap")
+    same(failed.problem, "The page didn't load", "why it stopped, without telling him to tap"); check(failed.canRetry, "the Mac said another go can work"); same(Tap.retry(failed).path, "retry", "then Try again is a tap")
+    var dead = failed; dead.error = "LinkedIn says this thread is gone"
+    check(!dead.canRetry, "no Try again unless the Mac says it can work")
+    let out = Tap.takeOut(failed); same(out.path, "act", "Take out is a put-away"); same(out.body["what"], .text("drop"), "for good")
+    check(!s.applying([out], now: .distantFuture).preparing.contains { $0.id == failed.id }, "and it goes once its ten seconds are up")
     let gone = s.needs.first { $0.title == "Dapplegate" }!
     same(gone.block, .closed, "the job is gone"); same(gone.block?.move, .wait, "with nothing to try again"); same(gone.tag.word, "Closed", "its word"); same(gone.rowLine.text, "The job is gone", "its line")
     let order = state(edited("today") { o in o["fresh"] = Array((o["fresh"] as! [Any]).reversed()) })!
@@ -256,6 +260,9 @@ func workLine() {
     same(after(.apply(s.fresh[0]))!.rows.last?.words, "Make a resume for " + s.fresh[0].company, "a new tap joins the end at once")
     let idle = state(edited("today") { o in var x = o["line"] as! [String: Any]; x["rows"] = (x["rows"] as! [[String: Any]]).dropFirst().map { $0 }; x["paused"] = true; o["line"] = x })!
     same(idle.line!.head(wait: "Paused", linkedin: nil).title, "Paused", "nothing running"); same(idle.line!.head(wait: "Paused", linkedin: nil).line, "3 waiting", "and paused")
+    var waits = idle.line!; waits.paused = false
+    same(waits.head(wait: nil, linkedin: nil).title, "3 in line", "nothing running: the top counts, it doesn't repeat the first row")
+    check(!waits.waiting.isEmpty && waits.head(wait: nil, linkedin: nil).title != waits.waiting[0].words, "so the first one shows once")
     let old = state(edited("today") { o in o["line"] = nil })!, ot = old.today(now: old.at)
     check(old.line == nil && ot.making.count == 3 && ot.sending.count == 1, "a Mac that has no line shows its rows as before"); same(ot.sections().map(\.title).last { $0 != "New jobs" }, "Working on it", "at the end")
     check(!state(edited("clear") { o in o["line"] = ["rows": [["id": "ask-1", "k": "zzz", "t": "X"], ["k": "no id"]]] })!.today().isClear, "work in line is not clear")
@@ -290,7 +297,7 @@ func calm() {
     same(ids(t, "Needs you", pending: [id("tidewhistle")]).laid, ["tidewhistle", "lanternfishlabs", "kitepaper"], "one counting down stays laid out, and the next opens")
     let sending = s.applying([Tap.approve(s.needs.first { $0.id == id("tidewhistle") }!, at: s.at - 60)!], now: s.at).today(now: s.at)
     same(ids(sending, "Needs you").laid, ["tidewhistle", "lanternfishlabs", "kitepaper"], "and so does one that is sending")
-    same(t.people.filter { $0.talkStep != .unread(why: nil) }.map(\.foldedLine), ["Hi! Yes it is. You are meeting Marcus next. Is video okay?", "Connected. Hello is ready", "Connected. Hello is ready", "Client Success Lead at Brambleby"], "the one line")
+    same(t.people.filter { $0.talkStep != .unread(why: nil) }.map(\.foldedLine), ["Hi! Yes it is. You are meeting Marcus next. Is video okay?", "Accepted your invite", "Accepted, not messaged yet", "Client Success Lead at Brambleby"], "the one line, an accept in the Mac's words")
 
     let people = t.sections().first { $0.title == "People" }!
     same(people.count, 4, "every one is counted"); same(people.items.count, 2, "but companies to add from are one row of logos")
@@ -309,7 +316,8 @@ func calm() {
 /// People who talk to him where he never applied.
 func talking() {
     let s = state(fixture("today"))!, all = s.companies(at: s.at), t = Trail(all, now: s.at)
-    same(t.legs.first { $0.title == "Talking" }?.companies.map(\.key), ["sagelantern", "velvetpine"], "newest first")
+    check(!t.legs.contains { $0.companies.contains { $0.key == "sagelantern" || $0.key == "velvetpine" } }, "talking to someone isn't a stage on the trail")
+    same(Trail.find("Velvet", in: all).map(\.key), ["velvetpine"], "but they can still be found")
     check(t.quiet.contains { $0.key == "thimblewood" }, "two weeks of nothing is quiet")
     let velvet = s.company("velvetpine", at: s.at)!
     check(velvet.isTalk && velvet.stage.isEmpty && !velvet.isHisMove, "no application, nothing on him"); same(velvet.role, "No application yet", "and it says so")
@@ -322,7 +330,7 @@ func talking() {
             var c = (o["needs"] as! [[String: Any]])[0]; c["kind"] = kind; c["home"] = "newplace"; c["coName"] = "New Place"; c["at"] = at
             o["needs"] = [c]; o["folk"] = [Any](); o["preparing"] = [Any](); o["pipeline"] = ["stages": [String: Any](), "counts": [String: Any]()] })!
     }
-    for k in ["reply", "accepted", "invite"] { let s = only(k); same(Trail(s.companies(at: s.at), now: s.at).legs.map(\.title), ["Talking"], "\(k) makes a company") }
+    for k in ["reply", "accepted", "invite"] { let s = only(k); same(s.companies(at: s.at).map(\.key), ["newplace"], "\(k) makes a company"); same(Trail(s.companies(at: s.at), now: s.at).legs.count, 0, "with no stage on the trail") }
     for k in ["people", "resume", "followup"] { let s = only(k); same(s.companies(at: s.at).count, 0, "\(k) doesn't") }
     let o = only("reply"), reading = o.applying([Tap.open(o.needs[0])!])
     same(reading.companies(at: o.at).count, 1, "it stays while the Mac reads"); check(!reading.companies(at: o.at)[0].isQuiet(o.at), "and isn't quiet")
@@ -406,10 +414,11 @@ func resumes() {
 
 func trail() {
     let s = state(fixture("today"))!, now = s.at, all = s.companies(at: now), t = Trail(all, now: now)
-    same(t.legs.map(\.title), ["Interview", "Talking", "Getting ready", "Applied"], "closest to a job first, empty legs left out")
-    same(t.legs.map(\.lit), [true, true, true, false], "lit when it is moving")
+    same(t.legs.map(\.title), ["Interview", "Getting ready", "Applied"], "closest to a job first, empty legs left out, no Talking leg")
+    same(t.legs.map(\.lit), [true, true, false], "lit when it is moving")
     check(!t.quiet.isEmpty && t.quiet.allSatisfy { Words.days(from: $0.at!, to: now) >= 14 }, "two weeks of nothing is quiet")
-    same(t.legs.flatMap(\.companies).count + t.quiet.count, all.count, "every company is in one place")
+    let talkOnly = all.filter { $0.isTalk && !$0.isQuiet(now) }
+    same(t.legs.flatMap(\.companies).count + t.quiet.count + talkOnly.count, all.count, "every company is in one place, talk-only ones off the trail")
     same(Set(all.map(\.key)).count, all.count, "once")
     let otter = all.first { $0.key == "otterby" }!
     same(otter.role, "Client Success Lead, Account Coordinator", "two jobs, one company, the furthest leads")

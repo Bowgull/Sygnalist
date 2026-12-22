@@ -15,7 +15,7 @@ struct LineCard: View {
             Side(spacing: 10) {
                 Button { Buzz.key(); move { open.toggle(); row = nil } } label: {
                     HStack(spacing: 10) {
-                        if line.running == nil, line.paused { IconView(.pause).foregroundColor(Look.lilac).frame(width: 40, height: 40) } else { Logo(named: (line.running ?? line.waiting.first)?.logo) }
+                        if let r = line.running { Logo(named: r.logo) } else { IconView(line.paused ? .pause : .clock).foregroundColor(Look.lilac).frame(width: 40, height: 40) }
                         VStack(alignment: .leading, spacing: 0) {
                             Text(head.title).font(.rf(16, .bold)).foregroundColor(Look.cream)
                             Text(head.line).font(.rf(14, .medium)).foregroundColor(Look.lilac)

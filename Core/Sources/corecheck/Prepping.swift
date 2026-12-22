@@ -19,7 +19,7 @@ func prep() async {
     same(s.story("keep")?.hue, 0x1E5E8A, "its colour")
     same(s.uses("keep").map { "\($0.part.rawValue):\($0.i)" }, ["say:2", "usual:0"], "what a story is for")
     same(s.intro?.first.count, 4, "four things for this one")
-    same(a.mine.lit(.ask, 0), 3, "his lanterns come from the Mac")
+    same(a.mine.lit(.ask, 0), 3, "how ready he is comes from the Mac")
     same(a.mine.order(.ask, count: 12), Array(0..<12), "an empty order is the sheet's own")
     same(a.mine.shakyFirst(.ask, count: 12).prefix(3), [1, 2, 3], "shaky first: none lit first, his order among them")
     same(a.mine.shakyFirst(.ask, count: 12).suffix(2), [4, 0], "then the lit ones, fewest first")
@@ -83,16 +83,16 @@ func prep() async {
     let order = Tap.prepOrder("tidewhistle", .ask, [2, 1, 0]), lit = Tap.prepLit("tidewhistle", .say, 1, 3), own = Tap.prepWords("tidewhistle", .say, 0, " Mine. ")
     let shown = a.applying([order, lit, own, Tap.prepLit("other", .say, 2, 1)], co: "tidewhistle").mine
     same(shown.order(.ask, count: 3), [2, 1, 0], "the new order shows at once")
-    same(shown.lit(.say, 1), 3, "the lantern lights at once")
+    same(shown.lit(.say, 1), 3, "the mark shows at once")
     same(shown.own(.say, 0), "Mine.", "his words show at once")
     same(shown.lit(.say, 2), 0, "another company's tap stays there")
     same(a.applying([Tap.prepLit("tidewhistle", .ask, 0, 0)], co: "tidewhistle").mine.lit(.ask, 0), 0, "0 puts it out")
     same(a.applying([Tap.prepWords("tidewhistle", .say, 0, "x"), Tap.prepWords("tidewhistle", .say, 0, "")], co: "tidewhistle").mine.own(.say, 0), nil, "empty words clear them")
-    same(Tap.prepLit("c", .ask, 1, 9).body["lit"], .object(["i": .number(1), "n": .number(3)]), "never more than 3 lanterns")
-    check(Tap.prepLit("c", .ask, 1, 2).replaces == Tap.prepLit("c", .ask, 1, 3).replaces, "a second tap on the same lantern replaces the first")
+    same(Tap.prepLit("c", .ask, 1, 9).body["lit"], .object(["i": .number(1), "n": .number(3)]), "never more than 3")
+    check(Tap.prepLit("c", .ask, 1, 2).replaces == Tap.prepLit("c", .ask, 1, 3).replaces, "a second tap on the same mark replaces the first")
     check(Tap.prepLit("c", .ask, 1, 2).replaces != Tap.prepLit("c", .ask, 2, 2).replaces, "but not another question's")
     check(Tap.prepOrder("c", .ask, [1]).replaces != Tap.prepOrder("c", .say, [1]).replaces, "orders of two parts are kept apart")
-    check(Tap.prepOrder("c", .ask, [1]).replaces != Tap.prepLit("c", .ask, 1, 1).replaces, "an order and a lantern are kept apart")
+    check(Tap.prepOrder("c", .ask, [1]).replaces != Tap.prepLit("c", .ask, 1, 1).replaces, "an order and a mark are kept apart")
 
     // Talk to Claude about one question.
     let ask = Tap.ask("Shorter", company: "Tidewhistle", prep: .say, 1)!

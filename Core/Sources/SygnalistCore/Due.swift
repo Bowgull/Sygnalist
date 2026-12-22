@@ -3,7 +3,7 @@ import Foundation
 /// Something with a date on it: a take-home, "reply by Friday", a test, a sign-in code. Soonest first.
 public struct Due: Decodable, Equatable, Identifiable, Sendable {
     public enum Kind: String, Sendable { case take, reply, test, code, other }
-    /// More than 3 days: plain. 1 to 3 days: gold-brown. Under a day: rust with a lit lantern. Under an hour: on top of Today.
+    /// More than 3 days: plain. 1 to 3 days: gold-brown. Under a day: rust. Under an hour: on top of Today.
     public enum Urgency: Int, Comparable, Sendable {
         case calm, soon, today, now
         public static func < (a: Urgency, b: Urgency) -> Bool { a.rawValue < b.rawValue }

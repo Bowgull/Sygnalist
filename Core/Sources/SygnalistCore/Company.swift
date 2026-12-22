@@ -145,12 +145,12 @@ public struct Trail: Equatable, Sendable {
     /// Every company on one trail, the closest to a job at the top.
     public init(_ all: [Company], now: Date) {
         let moving = all.filter { !$0.isQuiet(now) }
-        func leg(_ title: String, _ stages: [String], lit: Bool, talk: Bool = false) -> Leg {
-            Leg(title: title, lit: lit, companies: moving.enumerated().filter { talk ? $0.element.isTalk : stages.contains($0.element.stage) }
+        // No Talking leg: messaging someone is outreach, not a stage. Those companies are found by name and in Your move.
+        func leg(_ title: String, _ stages: [String], lit: Bool) -> Leg {
+            Leg(title: title, lit: lit, companies: moving.enumerated().filter { stages.contains($0.element.stage) }
                 .sorted { ($0.element.at ?? .distantPast, $1.offset) > ($1.element.at ?? .distantPast, $0.offset) }.map(\.element))
         }
         legs = [leg("Offer", ["offer"], lit: true), leg("Interview", ["booked", "interview"], lit: true),
-                leg("Talking", [], lit: true, talk: true),
                 leg("Getting ready", ["readyForYou", "gettingReady"], lit: true),
                 leg("Applied", ["applied", "confirmed"], lit: false)]
             .filter { $0.count > 0 }

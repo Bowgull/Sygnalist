@@ -12,6 +12,7 @@ enum Tray: Identifiable, Equatable {
     case due(id: String)
     case cover(card: String)
     case addInterview
+    case stuck(id: String)
     var id: String { "\(self)" }
 }
 

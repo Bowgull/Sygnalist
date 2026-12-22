@@ -78,7 +78,7 @@ extension Today.Item {
         switch self {
         case .reading(let m): return line(m.person, "Reading it", m.logo, .today)
         case .due(let d): return line(d.name, d.what + ", " + (d.code != nil ? "works " + d.left(now) : d.left(now) + " left"), d.logo, .company(d.co))
-        case .making(let m): return line(m.title, m.hasFailed ? m.problem.components(separatedBy: ". Tap")[0] : m.isMaking ? m.doing : "In line", m.logo, .company(Company.key(m.company)))
+        case .making(let m): return line(m.title, m.hasFailed ? m.problem : m.isMaking ? m.doing : "In line", m.logo, .company(Company.key(m.company)))
         case .line(let l): let h = l.head(wait: nil, linkedin: nil); return line(h.title, h.line, (l.running ?? l.waiting.first)?.logo, .today)
         case .landed(let c): return line(c.title, "Applied", c.logo, .company(c.companyKey))
         case .sending(let c): return line(c.title, "Applying", c.logo, .company(c.companyKey))

@@ -20,7 +20,7 @@ public struct WorkLine: Codable, Equatable, Sendable {
         }
         private static let words: [String: (now: String, later: String)] = [
             "apply": ("Applying to", "Apply to"), "resume": ("Making a resume for", "Make a resume for"), "people": ("Finding people at", "Find people at"),
-            "prep": ("Making prep for", "Make prep for"), "reply": ("Writing back to", "Write back to"), "followup": ("Writing to", "Write to"), "accepted": ("Writing to", "Write to"),
+            "prep": ("Making prep for", "Make prep for"), "reply": ("Drafting a reply to", "Draft a reply to"), "followup": ("Drafting the follow-up to", "Draft the follow-up to"), "accepted": ("Drafting a hello to", "Draft a hello to"),
             "add": ("Adding", "Add"), "accept": ("Accepting", "Accept"), "message": ("Messaging", "Message"), "mail": ("Emailing you", "Email you"), "ask": ("Answering about", "Answer about")]
         /// "Making a resume for Tidewhistle", or "Make a resume for Tidewhistle" while it waits.
         public var words: String {
@@ -47,8 +47,9 @@ public struct WorkLine: Codable, Equatable, Sendable {
         let n = waiting.count
         if let running { return (running.words, stopping ? "Stopping" : paused ? "Pausing after this one" : n > 0 ? "\(n) waiting" : "Last one") }
         if paused { return ("Paused", "\(n) waiting") }
+        // Nothing running: the rows below say what waits, each once with its own logo. The top just counts them.
         guard let first = waiting.first else { return ("", "") }
-        return (first.words, (first.usesLinkedIn ? linkedin : nil) ?? wait ?? "Up next")
+        return (n == 1 ? "1 in line" : "\(n) in line", (first.usesLinkedIn ? linkedin : nil) ?? wait ?? "Starts soon")
     }
     public func line(_ row: Row, linkedin: String?) -> String { (row.usesLinkedIn ? linkedin : nil) ?? row.sub }
 

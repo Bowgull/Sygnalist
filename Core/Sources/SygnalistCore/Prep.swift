@@ -137,7 +137,7 @@ public struct PrepSheet: Decodable, Equatable, Sendable {
 
 }
 
-/// His own order, how ready he is on each (1 to 3 lanterns), and his own words. Kept on the Mac, so a reinstall keeps it.
+/// His own order, how ready he is on each (1 to 3: shaky, close, got it), and his own words. Kept on the Mac, so a reinstall keeps it.
 public struct PrepMine: Equatable, Sendable {
     public struct Part: Equatable, Sendable {
         public var order: [Int] = []
@@ -192,7 +192,7 @@ public struct PrepMine: Equatable, Sendable {
         o.insert(i, at: min(at, o.count))
         return (lead.sorted(), o)
     }
-    /// Shaky first: fewest lanterns first, his order kept among the same.
+    /// Shaky first: least ready first, his order kept among the same.
     public func shakyFirst(_ w: PrepSheet.Part, count: Int) -> [Int] {
         order(w, count: count).enumerated().sorted { (lit(w, $0.element), $0.offset) < (lit(w, $1.element), $1.offset) }.map(\.element)
     }

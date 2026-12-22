@@ -2,9 +2,9 @@ import SwiftUI
 import SygnalistCore
 
 // Due soon, an interview added by hand, and the cover letter. Every piece is the app's own: parchment rows, the tray,
-// lanterns, the flap board, gold for what he has to do.
+// the flap board, gold for what he has to do.
 
-/// One thing due. Plain far off, gold-brown in 1 to 3 days, rust with a lit lantern under a day.
+/// One thing due. Plain far off, gold-brown in 1 to 3 days, rust and outlined under a day.
 struct DueRow: View {
     var due: Due
     var onPage = false
@@ -23,7 +23,6 @@ struct DueRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 6) {
-                        if hot { Lamp(lit: true, scale: 2) }
                         Text(due.left(now)).font(.rf(15, .bold))
                     }
                     .foregroundColor(DueRow.ink(u))

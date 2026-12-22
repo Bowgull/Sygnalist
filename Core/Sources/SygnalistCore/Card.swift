@@ -148,7 +148,9 @@ public struct Card: Codable, Equatable, Identifiable, Sendable {
     public var foldedLine: String {
         if kind == .people { return (people ?? []).filter { $0.state != "no" }.map(\.name).joined(separator: ", ") }
         if isPicking, unread != true { return "Pick a time" }
-        return wrote.nonEmpty ?? (kind == .accepted ? "Connected. Hello is ready" : line.nonEmpty ?? "Wants to connect")
+        // An accept says what the Mac says about it. Its hello waits for his yes either way.
+        if kind == .accepted { return line.nonEmpty ?? (draft?.trimmed != nil ? "Accepted your invite" : "Accepted, not messaged yet") }
+        return wrote.nonEmpty ?? line.nonEmpty ?? "Wants to connect"
     }
     /// "New message, 4 min ago"
     public func newMessage(_ now: Date) -> String {
