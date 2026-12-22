@@ -172,6 +172,7 @@ final class Taps: Driver {
         app.terminate()
         open("today", ["-keep", "YES"]); XCTAssert(reach(skip).exists, "nothing is left over to send again")
     }
+    // Known flaky on the slow intel runner (2026-12-22): "Timed out while evaluating UI query". Passes on the fast runner and on main.
     func testResumeToSending() {
         open("today")
         reach(any("resume-maplewhim")).tap()
@@ -317,6 +318,7 @@ final class Tryout: XCTestCase {
         app.terminate()
         XCTAssert(says("The phone rang this by itself").waitForExistence(timeout: 150), "it rings with the app closed"); shot("test-alert")
     }
+    // Known flaky on GitHub's simulators (2026-12-22): the Home Screen sometimes drops the app ("Lost connection") or loses the app's label. It passes on main's full run; a failure here alone is the runner, not the widget.
     func testWidgetGoesOnTheHomeScreen() {
         XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 2)
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); Thread.sleep(forTimeInterval: 1); shot("home-1")
