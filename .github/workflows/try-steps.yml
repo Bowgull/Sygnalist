@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       # Module caches and Core's build only. Xcode rebuilds our own files after a fresh checkout anyway.
+      # Slashes between the parts, so the Apple key never matches the start of an Intel one.
       - name: Caches back
         id: cache
         uses: actions/cache/restore@v6
@@ -28,10 +29,10 @@ jobs:
             Core/.build
             build/ModuleCache.noindex
             build/SourcePackages
-          key: try-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          key: try/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/${{ github.sha }}
           restore-keys: |
-            try-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
-            try-${{ inputs.mac }}-
+            try/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/
+            try/${{ inputs.mac }}/
       - run: cd Core && swift run corecheck
       - run: sh tools/ci.sh xcodegen
       - name: Build the real one
@@ -56,7 +57,7 @@ jobs:
             Core/.build
             build/ModuleCache.noindex
             build/SourcePackages
-          key: try-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          key: try/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/${{ github.sha }}
       - name: Phone ready
         run: sh tools/ci.sh ready
       - name: Ring the alert, add the widget

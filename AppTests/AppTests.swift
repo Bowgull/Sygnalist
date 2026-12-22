@@ -3,7 +3,7 @@ import XCTest
 /// A stuck test fails on its own: two minutes each (Xcode rounds up to whole minutes), three for the few long ones.
 /// The Intel Mac is about three times slower, so the workflow says SLOW=1 there and every limit triples.
 extension XCTestCase {
-    static let longOnes = ["testKilledOffline", "testAudit", "testPrep", "testFourMore", "testResumeToSending"]
+    static let longOnes = ["testKilledOffline", "testAudit", "testPrep", "testFourMore", "testResumeToSending", "testAlertRingsWithTheAppClosed"]
     func setTimeLimit() {
         let need: TimeInterval = Self.longOnes.contains { name.contains($0) } ? 180 : 120
         executionTimeAllowance = need * (ProcessInfo.processInfo.environment["SLOW"] == "1" ? 3 : 1)

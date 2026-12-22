@@ -17,8 +17,8 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: Core/.build
-          key: core-${{ inputs.mac }}-${{ hashFiles('Core/Package.swift') }}-${{ github.sha }}
-          restore-keys: core-${{ inputs.mac }}-${{ hashFiles('Core/Package.swift') }}-
+          key: core/${{ inputs.mac }}/${{ hashFiles('Core/Package.swift') }}/${{ github.sha }}
+          restore-keys: core/${{ inputs.mac }}/${{ hashFiles('Core/Package.swift') }}/
       - run: cd Core && swift run corecheck
 
   screens:
@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       # Module caches only. Xcode rebuilds our own files after a fresh checkout anyway.
+      # Slashes between the parts, so the Apple key never matches the start of an Intel one.
       - name: Caches back
         id: cache
         uses: actions/cache/restore@v6
@@ -40,10 +41,10 @@ jobs:
           path: |
             build/ModuleCache.noindex
             build/SourcePackages
-          key: dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          key: dd-debug/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/${{ github.sha }}
           restore-keys: |
-            dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
-            dd-debug-${{ inputs.mac }}-
+            dd-debug/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/
+            dd-debug/${{ inputs.mac }}/
       - run: sh tools/ci.sh xcodegen
       # Booting next to the other steps made them 2 to 4 times slower on Intel, so it only overlaps this build.
       - name: Pick a phone, start it booting
@@ -58,7 +59,7 @@ jobs:
           path: |
             build/ModuleCache.noindex
             build/SourcePackages
-          key: dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          key: dd-debug/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/${{ github.sha }}
       - name: Phone ready
         run: sh tools/ci.sh ready
       - name: Drive the app
@@ -95,10 +96,10 @@ jobs:
           path: |
             build/ModuleCache.noindex
             build/SourcePackages
-          key: dd-release-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          key: dd-release/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/${{ github.sha }}
           restore-keys: |
-            dd-release-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
-            dd-release-${{ inputs.mac }}-
+            dd-release/${{ inputs.mac }}/${{ hashFiles('project.yml', 'Core/Package.swift') }}/
+            dd-release/${{ inputs.mac }}/
       - run: sh tools/ci.sh xcodegen
       - run: set -o pipefail; xcodebuild build -scheme Sygnalist -configuration Release -destination generic/platform=iOS -derivedDataPath build | xcbeautify --renderer github-actions
       - name: Pack it, unsigned
