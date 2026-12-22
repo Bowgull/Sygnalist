@@ -228,7 +228,8 @@ final class Prep: Driver {
     func testPickATime() {
         open("times")
         let row = any("folded-beaconberry"); if row.exists { reach(row).tap(); settle() }
-        let first = any("slot-1907515500"); reach(first); drag(from: 0.6, to: 0.45); shot("time-card")
+        reach(text("What works for you")); drag(from: 0.6, to: 0.45); shot("time-card")
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "slot-")).firstMatch
         reach(first).tap()
         XCTAssert(text("works for me").waitForExistence(timeout: 3), "the yes he reads"); shot("time-picked")
         reach(any("approve")).tap(); XCTAssert(text("Sending").waitForExistence(timeout: 3), "the ten seconds to take it back"); shot("time-sending")
@@ -248,7 +249,7 @@ final class FourMore: Driver {
         reach(text("Reposted")); shot("job-reposted")
         reach(any("resume-cinderbell")).tap(); settle(); reach(any("read-cover")); shot("resume-cover"); any("read-cover").tap(); XCTAssert(any("approve-cover").waitForExistence(timeout: 5)); shot("cover-letter")
         any("approve-cover").tap(); settle(); XCTAssert(text("Your cover letter").waitForExistence(timeout: 10), "approved")
-        tab("Pipeline").tap(); settle(); reach(any("add-interview")).tap(); XCTAssert(text("Add an interview").waitForExistence(timeout: 5)); shot("add-interview")
+        tab("Pipeline").tap(); settle(); reach(any("add-interview")).tap(); XCTAssert(any("add-it").waitForExistence(timeout: 5), "the tray opens"); shot("add-interview")
         any("add-it").tap(); settle(); shot("add-interview-missing")
         app.textFields["Company"].tap(); app.textFields["Company"].typeText("Kite"); settle(); shot("add-interview-typing")
     }

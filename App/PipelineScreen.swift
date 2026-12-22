@@ -56,15 +56,17 @@ struct PipelineList: View {
                 .frame(width: 24)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(leg.title).font(.rf(22, .heavy)).foregroundColor(leg.lit ? Look.lamp : Look.cream)
-                        Text("\(leg.count)").font(.rf(17, .bold)).foregroundColor(Look.lilac)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(leg.title).font(.rf(22, .heavy)).foregroundColor(leg.lit ? Look.lamp : Look.cream)
+                            Text("\(leg.count)").font(.rf(17, .bold)).foregroundColor(Look.lilac)
+                        }
+                        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                         if leg.title == "Interview" {
                             Spacer()
                             Button { Buzz.key(); store.tray = .addInterview } label: { IconView(.plus) }.buttonStyle(KeyStyle(kind: .plate, square: true))
                                 .accessibilityLabel("Add an interview").accessibilityIdentifier("add-interview")
                         }
                     }
-                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     rows(leg.companies)
                 }
                 .padding(.bottom, 14)

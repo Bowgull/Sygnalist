@@ -48,9 +48,8 @@ struct SettingsPage: View {
                     }
                 }
             }
-            .accessibilityIdentifier("learned")
         }
-        .padding(.bottom, 36)
+        .padding(.bottom, 120)   // the last row can scroll clear of the frame
         .task { await store.loadLearned(now: true); await look() }
     }
 
