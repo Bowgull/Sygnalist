@@ -20,11 +20,14 @@ targets:
       - { path: Widget, excludes: [SygnalistWidget.swift, Info.plist] }
       # Made-up data. The settings below keep it out of the real build.
       - { path: Fixtures, buildPhase: resources }
+      # The Home Screen icon: the gold key with blue binoculars, 180 art pixels at 6x, nearest neighbour.
+      - Icon/Assets.xcassets
     dependencies: [{ package: SygnalistCore, product: SygnalistCore }, { target: SygnalistWidget, embed: true }]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bowgull.sygnalist
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
         Release: { EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/Fixtures/* $(SRCROOT)/Fixtures/logos/*" }
     info:

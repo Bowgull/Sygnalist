@@ -16,4 +16,8 @@ for b in "$app/Sygnalist" "$widget/SygnalistWidget"; do
 done
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist").widget"
 test "$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")" = com.apple.widgetkit-extension
+# The Home Screen icon made it in.
+/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$app/Info.plist"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist")" = AppIcon
+test -f "$app/Assets.car"; ls "$app"/AppIcon*.png || true
 mkdir -p Payload && cp -R "$app" Payload/ && zip -qr Sygnalist.ipa Payload && ls -la Sygnalist.ipa
