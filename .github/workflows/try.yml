@@ -2,15 +2,18 @@
 name: test build
 on:
   push:
-    branches: [try]
+    branches: [try, lock-screen]
 permissions:
   contents: read
-concurrency: { group: try, cancel-in-progress: true }
+concurrency: { group: try-${{ github.ref_name }}, cancel-in-progress: true }
 
 jobs:
   try:
-    # Both queues: GitHub sometimes has no free Mac in one of them.
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-26-intel] } }
+    # Both queues: GitHub sometimes has no free Mac in one of them. The lock-screen branch uses Intel only (Apple ones were full).
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: ${{ fromJSON(github.ref_name == 'lock-screen' && '["macos-26-intel"]' || '["macos-26","macos-26-intel"]') }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
@@ -43,7 +46,7 @@ jobs:
         run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Tryout -resultBundlePath try.xcresult | xcbeautify --renderer github-actions
       - name: The newest screens
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Prep -only-testing:AppTests/FourMore -only-testing:AppTests/NoDeadEnds -only-testing:AppTests/TodayV3 -only-testing:AppTests/Screens/testCalmFeed -only-testing:AppTests/Messages/testEveryState -only-testing:AppTests/Screens/testTalking -only-testing:AppTests/Screens/testToday -only-testing:AppTests/Access/testBigPrep -only-testing:AppTests/Access/testBigWeather -only-testing:AppTests/Taps/testResumeToSending -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Prep -only-testing:AppTests/FourMore -only-testing:AppTests/NoDeadEnds -only-testing:AppTests/TodayV3 -only-testing:AppTests/LockScreen -only-testing:AppTests/Screens/testCalmFeed -only-testing:AppTests/Messages/testEveryState -only-testing:AppTests/Screens/testTalking -only-testing:AppTests/Screens/testToday -only-testing:AppTests/Access/testBigPrep -only-testing:AppTests/Access/testBigWeather -only-testing:AppTests/Taps/testResumeToSending -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
       - name: Pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 tools/shots.py try.xcresult shots; python3 tools/shots.py run.xcresult shots

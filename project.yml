@@ -43,6 +43,8 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: com.bowgull.sygnalist, CFBundleURLSchemes: [sygnalist] }]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
+        # The scan card on the Lock Screen. It moves only while the app is open: no push in this copy.
+        NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
   SygnalistWidget:
     type: app-extension

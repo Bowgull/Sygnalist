@@ -28,7 +28,7 @@ struct Asker: TimelineProvider {
         }
     }
 
-    private func ask() async -> Glance {
+    func ask() async -> Glance {
         var g = Glance(at: Date())
         guard let mac = Asker.mac else { g.hasAddress = false; return g }
         await Asker.send(to: mac)               // anything that waited for the Mac goes first
@@ -103,9 +103,38 @@ struct Medium: Widget {
     }
 }
 
+/// The Lock Screen box: the next interview. Its own timeline turns the days over at midnight and counts down on the day,
+/// from what the Mac last said, so none of that waits for the Mac.
+struct LockAsker: TimelineProvider {
+    struct Entry: TimelineEntry { var date: Date; var line: LockLine? }
+    func placeholder(in context: Context) -> Entry { Entry(date: Date(), line: nil) }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        Task { let g = await Asker().ask(); completion(Entry(date: g.at, line: LockLine.of(g.state?.interview(now: g.at), now: g.at))) }
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        Task {
+            let g = await Asker().ask(), iv = g.state?.interview(now: g.at)
+            let entries = LockLine.changes(iv, from: g.at).map { Entry(date: $0, line: LockLine.of(iv, now: $0)) }
+            completion(Timeline(entries: entries, policy: .after(g.at + 30 * 60)))
+        }
+    }
+}
+
+struct Lock: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "lock", provider: LockAsker()) { e in
+            LockFace(line: e.line)
+        }
+        .configurationDisplayName("Next interview").description("How long until your next interview.")
+        .supportedFamilies([.accessoryRectangular])
+    }
+}
+
 @main struct Widgets: WidgetBundle {
     var body: some Widget {
         Medium()
+        Lock()
+        ScanLive()
         #if !TESTBUILD
         Large()
         #endif

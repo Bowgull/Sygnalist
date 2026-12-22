@@ -258,6 +258,30 @@ final class Prep: Driver {
     }
 }
 
+/// The Lock Screen box and the scan card. The faces as the app draws them, then the real Live Activity.
+final class LockScreen: Driver {
+    func testFaces() {
+        open(nil, ["-fixture", "today", "-widget", "YES", "-lockwall", "YES"])
+        XCTAssert(any("lockwall").waitForExistence(timeout: 20)); XCTAssert(text("14 days").exists, "far off, days")
+        XCTAssert(text("Interview today").exists, "on the day"); shot("lock-faces")
+    }
+    /// The real card: a running scan starts it, the Dynamic Island and the Lock Screen show it, a done scan turns it green.
+    func testScanLive() {
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func screen(_ name: String) { Thread.sleep(forTimeInterval: 1.5); let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+        func coverSheet() { board.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.002)).press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7))) }
+        open("scanning"); Thread.sleep(forTimeInterval: 3)
+        XCUIDevice.shared.press(.home); screen("live-island")
+        coverSheet(); screen("live-running")
+        XCTAssert(board.staticTexts["Job scan"].waitForExistence(timeout: 10) || board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Job scan'")).firstMatch.exists, "the card is on the Lock Screen")
+        XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1)
+        app.terminate(); open("scandone"); Thread.sleep(forTimeInterval: 3)
+        XCUIDevice.shared.press(.home); coverSheet(); screen("live-done")
+        XCTAssert(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Scan done'")).firstMatch.waitForExistence(timeout: 10), "it turns into done")
+        XCUIDevice.shared.press(.home)
+    }
+}
+
 final class TodayV3: Driver {
     /// The forest, one pressing line, the lanes, and a swipe that never changes tabs.
     func testInbox() {

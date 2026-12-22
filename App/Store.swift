@@ -141,6 +141,9 @@ enum Tray: Identifiable, Equatable {
     private var goLater: Place?
     private func show() {
         withAnimation(shown == nil || UIStill.on ? nil : Look.arrive) { shown = raw?.applying(taps) }
+        #if canImport(ActivityKit) && os(iOS)
+        if let s = shown { ScanLiveCard.follow(s.scan) }
+        #endif
         if shown != nil, let p = goLater { goLater = nil; go(p) }
     }
     private func land(_ cards: [Card]) {

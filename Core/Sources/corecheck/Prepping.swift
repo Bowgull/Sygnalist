@@ -248,3 +248,42 @@ func inboxCheck() {
     same(Inbox.badge(acc), .accepted, "an accept wears a person with a check")
     same(Inbox.why(acc).text, "Accepted. Hello drafted", "and says its hello is drafted")
 }
+
+/// The Lock Screen box and the scan card.
+func lockCheck() {
+    var ny = Calendar(identifier: .gregorian); ny.timeZone = TimeZone(identifier: "America/New_York")!
+    let s = state(fixture("today"))!, iv = s.interview(now: s.at)!, at = iv.at
+    let far = LockLine.of(iv, now: at - 14 * 86400, ny)!
+    same(far.head, "Interview", "far off it just says Interview")
+    same(far.big, "14 days", "how many days")
+    same(far.foot, iv.company + " · " + Words.when(at, now: at - 14 * 86400, ny), "the company, the weekday and the time")
+    check(far.foot.contains(" · Thu "), "with the short weekday")
+    same(LockLine.of(iv, now: ny.date(byAdding: .day, value: -1, to: at)!, ny)?.big, "1 day", "one day, not 1 days")
+    let morning = ny.date(bySettingHour: 9, minute: 0, second: 0, of: at)!
+    let day = LockLine.of(iv, now: morning, ny)!
+    same(day.head, "Interview today", "on the day")
+    same(day.big, LockLine.left(at, now: morning), "a countdown")
+    same(day.foot, iv.company + " · " + Words.clock(at, ny), "no weekday on the day")
+    same(LockLine.left(at, now: at - 102 * 60), "1 hr 42 min", "hours and minutes")
+    same(LockLine.left(at, now: at - 120 * 60), "2 hr", "whole hours")
+    same(LockLine.left(at, now: at - 30), "1 min", "never 0 before it starts")
+    same(day.place, .company(Company.key(iv.company)), "a tap opens that company")
+    same(LockLine.of(iv, now: at + 60, ny), nil, "once it starts, it goes")
+    same(LockLine.of(nil, now: at, ny), nil, "no interview, no box")
+    let ch = LockLine.changes(iv, from: at - 3 * 86400, ny)
+    check(ch.contains(ny.startOfDay(for: at)), "it turns into the countdown at midnight by itself")
+    check(ch.contains(at), "and goes at the start")
+    check(ch.contains(ny.date(byAdding: .day, value: -1, to: ny.startOfDay(for: at))!), "and counts the days down by itself")
+    let near = LockLine.changes(iv, from: at - 600, ny)
+    same(near.count, 11, "every minute on the day")
+    check(LockLine.changes(iv, from: at - 30 * 86400, limit: 50, ny).count <= 50, "never more than it's allowed")
+
+    var sc = Scan(); same(sc.card, nil, "no scan, no card")
+    sc.status = .scanning; sc.step = "Glassdoor"; sc.steps = ["LinkedIn inbox", "Indeed", "ZipRecruiter", "LinkedIn jobs", "Glassdoor", "Job Bank"]; sc.of = 9
+    same(sc.card?.line, "Looking at Glassdoor", "the board the Mac is on")
+    same(sc.card?.count, "6 of 9", "boards seen of all of them")
+    sc.status = .done; sc.found = 4
+    same(sc.card?.title, "Scan done", "done"); same(sc.card?.line, "New jobs are on Today", "and where to look")
+    sc.found = 0; same(sc.card?.line, "No new jobs this time", "no new jobs says so")
+    sc.status = .stopped; same(sc.card, nil, "a stopped scan ends the card")
+}
