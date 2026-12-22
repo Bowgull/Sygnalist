@@ -74,8 +74,14 @@ final class Screens: Driver {
     func testWidget() { open(nil, ["-fixture", "today", "-widget", "YES"]); XCTAssert(text("Can't reach Mac").waitForExistence(timeout: 20)); shot("widget-medium") }
     /// A row on the widget opens the app at that card.
     func testLinks() {
-        open("today"); app.open(URL(string: "sygnalist://company/tidewhistle")!); XCTAssert(any("back").waitForExistence(timeout: 10))
-        app.open(URL(string: "sygnalist://questions/e100c122fd")!); XCTAssert(any("these-are-right").waitForExistence(timeout: 10), "straight to the questions")
+        open("today"); link("sygnalist://company/tidewhistle"); XCTAssert(any("back").waitForExistence(timeout: 10), "straight to the company")
+        link("sygnalist://questions/e100c122fd"); XCTAssert(any("these-are-right").waitForExistence(timeout: 10), "straight to the questions")
+    }
+    /// iOS may ask "Open in Sygnalist?" first. That's the system's question, so the test answers it.
+    private func link(_ s: String) {
+        app.open(URL(string: s)!)
+        let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if ok.waitForExistence(timeout: 3) { ok.tap() }
     }
     func testClear() { open("clear"); XCTAssert(text("You're clear.").exists); shot("today-clear") }
     func testPipeline() {

@@ -76,6 +76,8 @@ enum Tray: Identifiable, Equatable {
 
     /// From a row on the widget. It only ever opens something, never says yes to anything.
     func go(_ place: Place) {
+        // Opened cold from the widget, the Mac hasn't answered yet: go once it has.
+        guard shown != nil else { goLater = place; return }
         tray = nil; path = []; tab = 0
         let card: (String) -> Card? = { id in self.shown?.needs.first { $0.id == id } }
         switch place {
@@ -135,8 +137,10 @@ enum Tray: Identifiable, Equatable {
     }
 
     private var taps: [Tap] { settled.map(\.tap) + waiting }
+    private var goLater: Place?
     private func show() {
         withAnimation(shown == nil || UIStill.on ? nil : Look.arrive) { shown = raw?.applying(taps) }
+        if shown != nil, let p = goLater { goLater = nil; go(p) }
     }
     private func land(_ cards: [Card]) {
         guard !cards.isEmpty else { return }
