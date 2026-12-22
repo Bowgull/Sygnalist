@@ -122,7 +122,7 @@ struct TimeCard: View {
                                 .accessibilityLabel("Approve, sends this to \(who.name)").accessibilityIdentifier("approve")
                         }
                         Button { store.tray = .change(card: card.id, start: card.draft ?? "Hey " + Words.first(who.name) + ", none of those work for me, sorry. Do you have anything on ") } label: {
-                            HStack(spacing: 8) { IconView(.pen); Text("None of these").lineLimit(1) }
+                            HStack(spacing: 8) { IconView(.pen); Text("None of these").lineLimit(1).minimumScaleFactor(0.75) }
                         }
                         .buttonStyle(KeyStyle(kind: at == nil && card.book == nil ? .gold : .no, wide: at == nil && card.book == nil)).accessibilityIdentifier("none")
                         Button { withAnimation(Look.arrive) { more.toggle() } } label: { IconView(.more) }.buttonStyle(KeyStyle(kind: .no, square: true)).accessibilityLabel(more ? "Less" : "More")

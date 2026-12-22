@@ -192,7 +192,7 @@ final class Prep: Driver {
         app.swipeLeft(); XCTAssert(text("2 of 12").waitForExistence(timeout: 5), "a swipe is the next one")
         any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 2), "the first tap only arms it"); shot("prep-pass-armed")
         Thread.sleep(forTimeInterval: 3.4); XCTAssert(text("Pass").exists && !text("Tap again to pass").exists, "it lets go after 3 seconds")
-        any("pass").tap(); Thread.sleep(forTimeInterval: 0.7); any("pass").tap()
+        any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap()
         XCTAssert(text("When a school is about to renew").waitForExistence(timeout: 10), "the second tap swaps in a spare")
         any("edit").tap(); XCTAssert(any("words").waitForExistence(timeout: 3)); shot("prep-edit")
         any("save").tap(); settle()
@@ -214,7 +214,7 @@ final class Prep: Driver {
     func testLearned() {
         open("day"); tab("Pipeline").tap(); company("tidewhistle")
         reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5))
-        any("pass").tap(); Thread.sleep(forTimeInterval: 0.7); any("pass").tap(); settle()
+        any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap(); settle()
         any("close").tap(); settle(); any("back").tap(); settle(); tab("Today").tap()
         XCTAssert(text("Claude noticed").waitForExistence(timeout: 20), "Claude asks first"); shot("today-claude-noticed")
         any("keep").tap(); gone(text("Claude noticed"), "answered, it goes")
