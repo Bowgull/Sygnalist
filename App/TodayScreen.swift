@@ -53,7 +53,7 @@ struct TodayList: View {
             }
             lane(.stop, b.stuck) {
                 if let gate = b.chrome {
-                    InboxRow(id: "chrome", logo: nil, badge: .stopped, colour: Inbox.Lane.stop.colour, name: ChromeGate.title, why: gate.line, bad: true, lines: 2) {
+                    InboxRow(id: "chrome", logo: nil, badge: .stopped, colour: Inbox.Lane.stop.colour, name: ChromeGate.title, why: gate.line, bad: true, lines: 3) {
                         Buzz.key(); store.tray = .stuck(id: "chrome")
                     }
                 }

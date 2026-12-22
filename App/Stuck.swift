@@ -108,10 +108,10 @@ struct ChromeTray: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 IconView(.warn, size: 22).foregroundColor(Color(hex: 0x1A1430)).frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(Inbox.Lane.stop.colour))
-                Text(ChromeGate.title).font(.rf(20, .heavy)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Text(gate.waiting ? ChromeGate.title : "Chrome").font(.rf(20, .heavy)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button { dismiss() } label: { IconView(.x) }.buttonStyle(KeyStyle(kind: .no, square: true)).accessibilityLabel("Close").accessibilityIdentifier("close")
             }
-            Text("Why it stopped").font(.rf(15, .bold)).foregroundColor(Look.brown).padding(.top, 22)
+            Text(gate.waiting ? "Why it stopped" : "It's back").font(.rf(15, .bold)).foregroundColor(Look.brown).padding(.top, 22)
             Text(gate.waiting ? gate.line : "Chrome is back. The work goes on by itself.")
                 .font(.rf(17, .semibold)).foregroundColor(gate.waiting ? Color(hex: 0xA3211B) : Look.ink).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                 .accessibilityIdentifier("why")
@@ -129,6 +129,6 @@ struct ChromeTray: View {
                     .buttonStyle(KeyStyle(kind: .gold, wide: true)).accessibilityIdentifier("open-chrome")
             }
         }
-        .foregroundColor(Look.ink).padding(20)
+        .foregroundColor(Look.ink).padding(.top, 10)
     }
 }

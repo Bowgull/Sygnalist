@@ -14,7 +14,7 @@ struct LockFace: View {
                 HStack(spacing: 4) { IconView(.video, size: 13); Text(line.head) }
                     .font(.system(size: 12, weight: .bold, design: .rounded)).opacity(0.75)
                 Text(line.big).font(.system(size: 22, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
-                Text(line.foot).font(.system(size: 13, weight: .semibold, design: .rounded)).opacity(0.85).lineLimit(1)
+                Text(line.foot).font(.system(size: 13, weight: .semibold, design: .rounded)).opacity(0.85).lineLimit(1).minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
