@@ -25,13 +25,13 @@ jobs:
     runs-on: ${{ inputs.mac }}
     timeout-minutes: ${{ inputs.mac == 'macos-26-intel' && 120 || 60 }}
     env:
-      # A stuck test fails on its own instead of sitting until the job's limit. Intel is about 2.7 times slower.
-      LIMITS: ${{ inputs.mac == 'macos-26-intel' && '-test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900' || '-test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300' }}
+      # A stuck test fails on its own: 2 minutes, 3 for the long ones the tests name themselves (AppTests.swift).
+      # Intel is about three times slower, so SLOW=1 reaches the tests there and every limit triples.
+      TEST_RUNNER_SLOW: ${{ inputs.mac == 'macos-26-intel' && '1' || '0' }}
+      LIMITS: ${{ inputs.mac == 'macos-26-intel' && '-test-timeouts-enabled YES -default-test-execution-time-allowance 360 -maximum-test-execution-time-allowance 540' || '-test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180' }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - name: Pick a phone, start it booting
-        run: sh tools/ci.sh phone
       # Module caches only. Xcode rebuilds our own files after a fresh checkout anyway.
       - name: Caches back
         id: cache
@@ -45,6 +45,9 @@ jobs:
             dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
             dd-debug-${{ inputs.mac }}-
       - run: sh tools/ci.sh xcodegen
+      # Booting next to the other steps made them 2 to 4 times slower on Intel, so it only overlaps this build.
+      - name: Pick a phone, start it booting
+        run: sh tools/ci.sh phone
       - name: Build
         id: build
         run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build | xcbeautify --renderer github-actions

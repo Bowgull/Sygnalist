@@ -1,10 +1,20 @@
 import XCTest
 
+/// A stuck test fails on its own: two minutes each (Xcode rounds up to whole minutes), three for the few long ones.
+/// The Intel Mac is about three times slower, so the workflow says SLOW=1 there and every limit triples.
+extension XCTestCase {
+    static let longOnes = ["testKilledOffline", "testAudit", "testPrep", "testFourMore", "testResumeToSending"]
+    func setTimeLimit() {
+        let need: TimeInterval = Self.longOnes.contains { name.contains($0) } ? 180 : 120
+        executionTimeAllowance = need * (ProcessInfo.processInfo.environment["SLOW"] == "1" ? 3 : 1)
+    }
+}
+
 /// Drives the real app on made-up data and takes a picture of every screen.
 class Driver: XCTestCase {
     var app: XCUIApplication!
 
-    override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
+    override func setUp() { continueAfterFailure = false; setTimeLimit(); app = XCUIApplication() }
 
     func open(_ fixture: String?, _ more: [String] = []) {
         app.launchArguments = (fixture.map { ["-fixture", $0] } ?? []) + more
@@ -215,7 +225,8 @@ final class Prep: Driver {
         app.swipeLeft(); XCTAssert(text("2 of 12").waitForExistence(timeout: 5), "a swipe is the next one")
         any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 2), "the first tap only arms it"); shot("prep-pass-armed")
         Thread.sleep(forTimeInterval: 3.4); XCTAssert(text("Pass").exists && !text("Tap again to pass").exists, "it lets go after 3 seconds")
-        any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap()
+        // Pass holds for three seconds, and a check in between can take that long on a slow runner, so the pair goes back to back
+        let pass = any("pass"); pass.tap(); Thread.sleep(forTimeInterval: 0.8); pass.tap()
         XCTAssert(text("When a school is about to renew").waitForExistence(timeout: 10), "the second tap swaps in a spare")
         any("edit").tap(); XCTAssert(any("words").waitForExistence(timeout: 3)); shot("prep-edit")
         any("save").tap(); settle()
@@ -390,7 +401,7 @@ final class Still: Driver {
 /// The test build only: the real alert and the real widget, in the phone's own Home Screen. No address in it, so the widget has to say so.
 final class Tryout: XCTestCase {
     private let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = false; setTimeLimit() }
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
@@ -413,7 +424,9 @@ final class Tryout: XCTestCase {
         let find = home.searchFields.firstMatch; XCTAssert(find.waitForExistence(timeout: 10)); find.tap(); find.typeText("Sygnalist"); Thread.sleep(forTimeInterval: 2); shot("home-3")
         let ours = home.cells.matching(NSPredicate(format: "label CONTAINS 'Sygnalist'")).firstMatch
         (ours.exists ? ours : home.staticTexts["Sygnalist"].firstMatch).tap(); Thread.sleep(forTimeInterval: 2); shot("home-4")
-        home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap(); Thread.sleep(forTimeInterval: 2)
+        // The big blue key at the bottom of the sheet. Pressed by where it is: asking the Home Screen what's on it
+        // while it draws the preview lost the connection on the slow Intel Mac.
+        Thread.sleep(forTimeInterval: 3); home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.905)).tap(); Thread.sleep(forTimeInterval: 3)
         let done = home.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() } else { XCUIDevice.shared.press(.home) }
         XCTAssert(says("No Mac address in this copy").waitForExistence(timeout: 30), "it runs, and says what it is missing"); shot("home-widget")
         let again = home.buttons["Ask the Mac again"].firstMatch; XCTAssert(again.exists, "the key is there"); again.tap(); Thread.sleep(forTimeInterval: 3)
