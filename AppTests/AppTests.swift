@@ -249,7 +249,8 @@ final class Prep: Driver {
         let r = any("row-beaconberry"); if r.exists { reach(r).tap(); settle() }
         reach(text("What works for you")); drag(from: 0.6, to: 0.45); shot("time-card")
         let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "slot-")).firstMatch
-        reach(first).tap()
+        let slot = any(reach(first).identifier)      // the test alert's banner can land mid-tap, so find it fresh
+        slot.tap(); if !text("works for me").waitForExistence(timeout: 3) { reach(slot).tap() }
         XCTAssert(text("works for me").waitForExistence(timeout: 3), "the yes he reads"); shot("time-picked")
         reach(any("approve")).tap(); XCTAssert(text("Sending").waitForExistence(timeout: 3), "the ten seconds to take it back"); shot("time-sending")
         let link = any("row-otterby"); if link.exists { reach(link).tap(); settle() }
