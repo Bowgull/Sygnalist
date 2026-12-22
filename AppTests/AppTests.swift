@@ -282,6 +282,20 @@ final class LockScreen: Driver {
     }
 }
 
+/// The Chrome gate: one row first in The Mac stopped, a tray that says why, one key that makes the Mac try now.
+final class ChromeWait: Driver {
+    func testChromeGate() {
+        open("chrome")
+        XCTAssert(any("top-line").exists, "the top line"); shot("chrome-top")
+        let r = reach(any("row-chrome")); XCTAssert(r.label.contains("Waiting for Chrome"), r.label); shot("chrome-row")
+        r.tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "a tap says why"); XCTAssert(text("Work goes on by itself once it's back").exists || any("why").label.contains("once it's back"))
+        settle(); shot("chrome-tray")
+        any("open-chrome").tap()
+        XCTAssert(any("chrome-asked").waitForExistence(timeout: 8) || text("Chrome is back. The work goes on by itself.").waitForExistence(timeout: 8), "pressed, then done"); shot("chrome-pressed")
+        closeTray(); settle(); XCTAssertFalse(any("row-chrome").exists, "Chrome is back: the row goes"); shot("chrome-gone")
+    }
+}
+
 final class TodayV3: Driver {
     /// The forest, one pressing line, the lanes, and a swipe that never changes tabs.
     func testInbox() {

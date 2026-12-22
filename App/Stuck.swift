@@ -97,3 +97,38 @@ struct StuckTray: View {
 private extension Optional where Wrapped == String {
     var nonEmptyText: String? { self.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } }
 }
+
+/// The Chrome gate's tray: why the Mac is waiting, that nothing is lost, and one key that makes it try now.
+struct ChromeTray: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var sent: String?          // the tap's mark, once pressed
+    var body: some View {
+        let gate = store.shown?.chrome ?? ChromeGate()
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                IconView(.warn, size: 22).foregroundColor(Color(hex: 0x1A1430)).frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(Inbox.Lane.stop.colour))
+                Text(ChromeGate.title).font(.rf(20, .heavy)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Button { dismiss() } label: { IconView(.x) }.buttonStyle(KeyStyle(kind: .no, square: true)).accessibilityLabel("Close").accessibilityIdentifier("close")
+            }
+            Text("Why it stopped").font(.rf(15, .bold)).foregroundColor(Look.brown).padding(.top, 22)
+            Text(gate.waiting ? gate.line : "Chrome is back. The work goes on by itself.")
+                .font(.rf(17, .semibold)).foregroundColor(gate.waiting ? Color(hex: 0xA3211B) : Look.ink).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                .accessibilityIdentifier("why")
+            if let since = gate.since, gate.waiting { Text("Since " + Words.clock(since)).font(.rf(15)).foregroundColor(Look.brown).padding(.top, 6) }
+            Spacer(minLength: 24)
+            if !gate.waiting {
+                EmptyView()
+            } else if let m = sent, store.waiting.contains(where: { $0.mark == m }) {
+                Text("Asking the Mac").font(.rf(16, .bold)).foregroundColor(Look.leaf).frame(maxWidth: .infinity, minHeight: 48).accessibilityIdentifier("chrome-asking")
+            } else if sent != nil {
+                HStack(spacing: 6) { IconView(.check); Text("The Mac is opening Chrome") }.font(.rf(16, .bold)).foregroundColor(Look.leaf)
+                    .frame(maxWidth: .infinity, minHeight: 48).accessibilityElement(children: .combine).accessibilityIdentifier("chrome-asked")
+            } else {
+                Button { let t = Tap.openChrome(); sent = t.mark; store.tap(t) } label: { HStack(spacing: 8) { IconView(.out); Text("Open Chrome") } }
+                    .buttonStyle(KeyStyle(kind: .gold, wide: true)).accessibilityIdentifier("open-chrome")
+            }
+        }
+        .foregroundColor(Look.ink).padding(20)
+    }
+}

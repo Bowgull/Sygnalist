@@ -27,9 +27,11 @@ public struct MacState: Decodable, Equatable, Sendable {
     public var due: [Due]
     /// The Mac remembers each tap's mark, so any tap can be sent twice and runs once.
     public var knowsMarks: Bool
+    /// Work that needs Chrome is held until it's back.
+    public var chrome: ChromeGate
 
     enum Key: String, CodingKey {
-        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks, due
+        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks, due, chrome
     }
     private struct LinkedIn: Decodable { var note: String?; var wait: String? }
 
@@ -44,6 +46,7 @@ public struct MacState: Decodable, Equatable, Sendable {
         fresh = try c.decode(Lossy<Job>.self, forKey: .fresh).rows
         pipeline = try c.decode(Pipeline.self, forKey: .pipeline)
         scan = c.soft(Scan.self, .scan) ?? Scan()
+        chrome = c.soft(ChromeGate.self, .chrome) ?? ChromeGate()
         next = c.soft(Interview.self, .next)
         preparing = c.list(.preparing)
         talks = c.map(Lossy<TalkRow>.self, .talks).mapValues(\.rows)
@@ -77,6 +80,27 @@ public struct Weather: Codable, Equatable, Sendable {
     public var kind: String?
     public var tempC: Double?
     public init(kind: String? = nil, tempC: Double? = nil) { self.kind = kind; self.tempC = tempC }
+}
+
+/// The Chrome gate: the Mac lost Chrome (or its extension) and holds the work that needs it until it's back.
+public struct ChromeGate: Decodable, Equatable, Sendable {
+    public var waiting = false
+    public var since: Date?
+    public var why = ""
+    enum Key: String, CodingKey { case waiting, since, why }
+    public init(waiting: Bool = false, since: Date? = nil, why: String = "") { self.waiting = waiting; self.since = since; self.why = why }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        waiting = c.soft(Bool.self, .waiting) ?? false
+        since = c.date(.since)
+        why = c.soft(String.self, .why) ?? ""
+    }
+    public static let title = "Waiting for Chrome"
+    /// The row's line: why, then that nothing is lost.
+    public var line: String {
+        let w = why.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (w.isEmpty ? "" : w + (w.hasSuffix(".") ? " " : ". ")) + "Work goes on by itself once it's back"
+    }
 }
 
 public struct Scan: Decodable, Equatable, Sendable {

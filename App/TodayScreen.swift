@@ -12,7 +12,7 @@ struct TodayList: View {
     @State private var lookOpen = false
 
     var body: some View {
-        let now = store.now, t = state.today(now: now, open: store.open), b = t.inbox(now: now, pending: store.counting)
+        let now = store.now, t = state.today(now: now, open: store.open), b = t.inbox(now: now, pending: store.counting, chrome: state.chrome)
         let work: [Today.Item] = store.landed.map(Today.Item.landed) + (t.line.map { [.line($0)] } ?? []) + t.sending.map(Today.Item.sending) + t.making.filter { !$0.hasFailed }.map(Today.Item.making)
         LazyVStack(alignment: .leading, spacing: 0) {
           Group {
@@ -51,7 +51,12 @@ struct TodayList: View {
                 if lookOpen { ForEach(b.look) { row($0, .apply) }; more("Fold them up", "look-fold") { lookOpen = false } }
                 else if !b.look.isEmpty { StackRow(cards: b.look, title: "\(b.look.count) need a look", line: "Questions, sign-ins and checks", id: "need-a-look") { lookOpen = true } }
             }
-            lane(.stop, b.stopped.count) {
+            lane(.stop, b.stuck) {
+                if let gate = b.chrome {
+                    InboxRow(id: "chrome", logo: nil, badge: .stopped, colour: Inbox.Lane.stop.colour, name: ChromeGate.title, why: gate.line, bad: true, lines: 2) {
+                        Buzz.key(); store.tray = .stuck(id: "chrome")
+                    }
+                }
                 ForEach(b.stopped) { m in
                     if let tap = store.pending(m.id) { GoneRow(logo: m.logo, name: m.title, tap: tap) } else {
                         InboxRow(id: m.id, logo: m.logo, badge: .stopped, colour: Inbox.Lane.stop.colour, name: m.title, why: m.problem, bad: true,

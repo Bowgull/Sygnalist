@@ -45,7 +45,7 @@ jobs:
       - name: The newest screens
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       # This branch: only the new Lock Screen tests and Today, so the slow Intel Mac fits in the hour. Put the full list back before main.
-        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/LockScreen -only-testing:AppTests/TodayV3 -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/LockScreen -only-testing:AppTests/ChromeWait -only-testing:AppTests/TodayV3 -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
       - name: Pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 tools/shots.py try.xcresult shots; python3 tools/shots.py run.xcresult shots

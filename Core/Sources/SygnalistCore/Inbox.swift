@@ -24,11 +24,15 @@ public struct Inbox: Equatable, Sendable {
     /// Resumes that aren't ready: folded behind one "N need a look" row.
     public var look: [Card] = []
     public var stopped: [Making] = []
+    /// The Mac is waiting for Chrome: one row, first in The Mac stopped.
+    public var chrome: ChromeGate?
+    /// Everything in The Mac stopped.
+    public var stuck: Int { stopped.count + (chrome == nil ? 0 : 1) }
 
     public init() {}
     /// People waiting on him: every Yapping row, Next up too.
     public var waiting: Int { talk.count + (next == nil ? 0 : 1) }
-    public var isEmpty: Bool { next == nil && talk.isEmpty && add.isEmpty && ready.isEmpty && look.isEmpty && stopped.isEmpty }
+    public var isEmpty: Bool { next == nil && talk.isEmpty && add.isEmpty && ready.isEmpty && look.isEmpty && stuck == 0 }
 
     public static func badge(_ c: Card) -> Badge {
         if case .unread? = c.talkStep { return c.via == "email" ? .email : .message }
@@ -57,7 +61,7 @@ public struct Inbox: Equatable, Sendable {
 
 extension Today {
     /// - Parameter pending: cards counting down. They stay where they were, so Undo finds them.
-    public func inbox(now: Date = Date(), pending: Set<String> = []) -> Inbox {
+    public func inbox(now: Date = Date(), pending: Set<String> = [], chrome: ChromeGate = ChromeGate()) -> Inbox {
         var b = Inbox()
         func unread(_ c: Card) -> Bool { if case .unread? = c.talkStep { return true }; return false }
         func rank(_ c: Card) -> Int { unread(c) ? 0 : c.kind == .followup ? 2 : 1 }
@@ -68,6 +72,7 @@ extension Today {
         b.ready = ready
         b.look = check + own
         b.stopped = making.filter(\.hasFailed)
+        b.chrome = chrome.waiting ? chrome : nil
 
         if let d = due.filter({ $0.at > now && $0.urgency(now) == .now }).min(by: { $0.at < $1.at }) {
             let what = d.what.prefix(1).lowercased() + d.what.dropFirst()
@@ -76,8 +81,9 @@ extension Today {
             b.top = "Interview" + (iv.who.map { " with " + $0 } ?? "") + " at " + Words.clock(iv.at)
         } else if b.waiting > 0 {
             b.top = "\(b.waiting) \(b.waiting == 1 ? "person" : "people") waiting on you"
-        } else if !b.stopped.isEmpty {
-            b.top = "The Mac is stuck on " + (b.stopped.count == 1 ? b.stopped[0].title : "\(b.stopped.count) jobs")
+        } else if b.stuck > 0 {
+            let jobs = b.stopped.count == 1 ? b.stopped[0].title : "\(b.stopped.count) jobs"
+            b.top = "The Mac is stuck on " + (b.chrome == nil ? jobs : b.stopped.isEmpty ? "Chrome" : "Chrome and " + (b.stopped.count == 1 ? b.stopped[0].title : jobs))
         } else if !b.ready.isEmpty {
             b.top = "\(b.ready.count) ready for your yes to apply"
         }

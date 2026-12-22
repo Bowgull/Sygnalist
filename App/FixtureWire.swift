@@ -125,6 +125,7 @@ final class FixtureWire: Wire, @unchecked Sendable {
             p[i]["state"] = what == "add" ? "queued" : "no"; needs[n]["people"] = p
         case "invite": guard let n else { return false }; if what == "accept" { set("send", "state", "queued") } else { needs.remove(at: n) }
         case "round", "note", "time": return rounds(path, b, what)
+        case "chrome": state["chrome"] = ["waiting": false, "since": NSNull(), "why": ""]; state["queueWait"] = NSNull()     // the pretend Mac finds Chrome at once
         case "ask":
             var talks = state["talks"] as? [String: Any] ?? [:]; let k = Company.key(b["co"] as? String ?? "")
             var rows: [[String: Any]] = [["who": "you", "text": b["text"] ?? "", "at": state["at"]!]]

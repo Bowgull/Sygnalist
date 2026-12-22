@@ -191,6 +191,8 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
     public static func takeOut(_ making: Making, _ what: PutAway = .drop, at: Date = Date()) -> Tap {
         Tap("act", ["id": .text(making.id), "what": .text(what.rawValue), "title": .text(String(making.title.prefix(60)))], title: making.title, undo: true, at: at)
     }
+    /// Open Chrome: the Mac tries to bring Chrome and its extension back right now.
+    public static func openChrome(at: Date = Date()) -> Tap { Tap("chrome", title: "Open Chrome", at: at) }
     public static func retry(_ making: Making) -> Tap { Tap("retry", ["id": .text(making.id)], title: making.title) }
 
     public enum After: String, Sendable { case next, wait }

@@ -287,3 +287,24 @@ func lockCheck() {
     sc.found = 0; same(sc.card?.line, "No new jobs this time", "no new jobs says so")
     sc.status = .stopped; same(sc.card, nil, "a stopped scan ends the card")
 }
+
+/// The Chrome gate: one row at the top of The Mac stopped, while the Mac waits for Chrome.
+func chromeCheck() {
+    let s = state(fixture("chrome"))!, t = s.today(now: s.at)
+    check(s.chrome.waiting, "the Mac says it is waiting for Chrome")
+    same(s.chrome.line, "The Claude extension in Chrome isn't connected. Work goes on by itself once it's back", "why, then that nothing is lost")
+    same(ChromeGate.title, "Waiting for Chrome", "the row's name")
+    let b = t.inbox(now: s.at, chrome: s.chrome)
+    same(b.chrome, s.chrome, "one Chrome row")
+    same(b.stuck, b.stopped.count + 1, "counted with what the Mac stopped")
+    var calm = Today(); calm.interview = nil
+    same(calm.inbox(now: s.at, chrome: s.chrome).top, "The Mac is stuck on Chrome", "alone, the line names Chrome")
+    calm.making = t.making.filter(\.hasFailed)
+    same(calm.inbox(now: s.at, chrome: s.chrome).top, "The Mac is stuck on Chrome and Copperwren", "with a stuck job, both")
+    same(calm.inbox(now: s.at).top, "The Mac is stuck on Copperwren", "no gate, the job alone")
+    same(t.inbox(now: s.at, chrome: ChromeGate(waiting: false, why: "x")).chrome, nil, "not waiting: no row")
+    same(state(fixture("today"))!.chrome, ChromeGate(), "an older Mac that doesn't say: no gate")
+    same(ChromeGate(waiting: true, why: "").line, "Work goes on by itself once it's back", "no why, just the promise")
+    same(Tap.openChrome().path, "chrome", "Open Chrome goes to the Mac's /chrome")
+    check(Tap.openChrome().mark != Tap.openChrome().mark, "each tap is its own")
+}

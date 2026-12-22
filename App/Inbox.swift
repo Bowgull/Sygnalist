@@ -115,6 +115,7 @@ struct InboxRow: View {
     var ago: String?
     var later: Tap?
     var out: Tap?
+    var lines = 1
     var tap: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     @EnvironmentObject private var store: Store
@@ -125,7 +126,7 @@ struct InboxRow: View {
                     BadgedLogo(logo: logo, badge: badge, colour: colour)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).font(.rf(17, .bold)).foregroundColor(lit ? Color(hex: 0x2A1C00) : Look.ink)
-                        Text(why).font(.rf(15, bad ? .semibold : .regular)).foregroundColor(bad ? Color(hex: 0xA3211B) : Look.brown).lineLimit(size.isAccessibilitySize ? 3 : 1)
+                        Text(why).font(.rf(15, bad ? .semibold : .regular)).foregroundColor(bad ? Color(hex: 0xA3211B) : Look.brown).lineLimit(size.isAccessibilitySize ? 3 : lines)
                     }
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     if let ago { Text(ago).font(.rf(14, .bold)).foregroundColor(Color(hex: 0x8A7A5C)) } else { IconView(.next, size: 16).foregroundColor(Look.brown) }
