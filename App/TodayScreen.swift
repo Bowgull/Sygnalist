@@ -160,9 +160,8 @@ struct NextUpFrame<Content: View>: View {
     var body: some View {
         content
             .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Look.gold.opacity(0.07)))
+            .background(RoundedRectangle(cornerRadius: 16).fill(Look.night).shadow(color: Look.gold.opacity(0.12), radius: 15, y: 10).overlay(RoundedRectangle(cornerRadius: 16).fill(Look.gold.opacity(0.07))))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Look.gold, lineWidth: 2.5))
-            .shadow(color: Look.gold.opacity(0.12), radius: 15, y: 10)
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 6) { IconView(.go, size: 15); Text("Next up").font(.rf(14, .heavy)) }
                     .foregroundColor(Look.goldInk).padding(.horizontal, 12).frame(height: 28)

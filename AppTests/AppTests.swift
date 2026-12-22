@@ -46,8 +46,10 @@ class Driver: XCTestCase {
     func pages(_ name: String, _ count: Int) { for i in 1...count { shot("\(name)-\(i)"); if i < count { drag(from: 0.8, to: 0.2) } } }
     /// A row on Today, opened. Resumes that aren't ready sit behind "N need a look".
     func row(_ key: String) -> XCUIElement {
-        let r = any("row-" + key); if !r.exists, any("need-a-look").exists { reach(any("need-a-look")).tap(); settle() }
-        if !r.exists, any("adders").exists { reach(any("adders")).tap(); settle() }
+        let r = any("row-" + key), look = any("need-a-look"), adds = any("adders")
+        for _ in 0..<14 where !(r.exists || look.exists) { drag(from: 0.7, to: 0.35) }   // the list is lazy: scroll till one shows
+        if !r.exists, look.exists { reach(look).tap(); settle() }
+        if !r.exists { reach(adds, up: true).tap(); settle() }
         return r
     }
     func company(_ key: String) { reach(any("company-" + key)).tap(); XCTAssert(any("back").waitForExistence(timeout: 5)) }

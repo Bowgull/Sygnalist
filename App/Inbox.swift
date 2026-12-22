@@ -131,9 +131,8 @@ struct InboxRow: View {
                     if let ago { Text(ago).font(.rf(14, .bold)).foregroundColor(Color(hex: 0x8A7A5C)) } else { IconView(.next, size: 16).foregroundColor(Look.brown) }
                 }
                 .padding(.horizontal, 12).frame(minHeight: 64)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Look.parchment))
+                .background(RoundedRectangle(cornerRadius: 14).fill(Look.parchment).shadow(color: lit ? Look.gold.opacity(0.28) : .clear, radius: 9))
                 .overlay(alignment: .leading) { if lit { RoundedRectangle(cornerRadius: 2).fill(Look.gold).frame(width: 4).padding(.vertical, 6) } }
-                .shadow(color: lit ? Look.gold.opacity(0.28) : .clear, radius: 9)
             }
             .buttonStyle(RowStyle())
             .accessibilityElement(children: .combine).accessibilityIdentifier("row-" + id)
