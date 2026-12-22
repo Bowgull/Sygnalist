@@ -1,0 +1,70 @@
+# The test build's steps, run by try.yml on whichever Mac it picks.
+name: test build steps
+on:
+  workflow_call:
+    inputs:
+      mac: { type: string, required: true }
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: ${{ inputs.mac == 'macos-26-intel' && 120 || 60 }}
+    env:
+      # A stuck test fails on its own instead of sitting until the job's limit. Intel is about 2.7 times slower.
+      LIMITS: ${{ inputs.mac == 'macos-26-intel' && '-test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900' || '-test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300' }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Pick a phone, start it booting
+        run: sh tools/ci.sh phone
+      # Module caches and Core's build only. Xcode rebuilds our own files after a fresh checkout anyway.
+      - name: Caches back
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            Core/.build
+            build/ModuleCache.noindex
+            build/SourcePackages
+          key: try-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            try-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
+            try-${{ inputs.mac }}-
+      - run: cd Core && swift run corecheck
+      - run: sh tools/ci.sh xcodegen
+      - name: Build the real one
+        run: |
+          set -o pipefail
+          xcodebuild build -scheme Sygnalist -configuration Release -destination generic/platform=iOS -derivedDataPath build SWIFT_ACTIVE_COMPILATION_CONDITIONS=TESTBUILD | xcbeautify --renderer github-actions
+          sh tools/pack.sh
+          strings -a build/Build/Products/Release-iphoneos/Sygnalist.app/Sygnalist > strings.txt && grep -q "Test alert rings at" strings.txt   # a file, so grep stopping early never breaks strings
+      - uses: actions/upload-artifact@v7
+        with: { name: "Sygnalist-test-unsigned-${{ inputs.mac }}", path: Sygnalist.ipa, retention-days: 30 }
+      - name: Build for the pretend phone
+        id: build
+        run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG TESTBUILD" | xcbeautify --renderer github-actions
+      - name: Caches saved
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            Core/.build
+            build/ModuleCache.noindex
+            build/SourcePackages
+          key: try-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+      - name: Phone ready
+        run: sh tools/ci.sh ready
+      - name: Ring the alert, add the widget
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO $LIMITS -only-testing:AppTests/Tryout -resultBundlePath try.xcresult | xcbeautify --renderer github-actions
+      - name: The newest screens
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      # This branch: the new tests plus the ones main failed on Intel (2026-12-22). Put the full list back before main.
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO $LIMITS -only-testing:AppTests/LockScreen -only-testing:AppTests/ChromeWait -only-testing:AppTests/TodayV3 -only-testing:AppTests/Screens/testPipeline -only-testing:AppTests/Screens/testCompany -only-testing:AppTests/Screens/testCalmFeed -only-testing:AppTests/Taps/testLine -only-testing:AppTests/Taps/testResumeToSending -only-testing:AppTests/FourMore -only-testing:AppTests/Prep/testPickATime -only-testing:AppTests/Prep/testPrep -only-testing:AppTests/Taps/testKilledOffline -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
+      - name: Pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 tools/shots.py try.xcresult shots; python3 tools/shots.py run.xcresult shots
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with: { name: "test-screens-${{ inputs.mac }}", path: shots, retention-days: 14 }

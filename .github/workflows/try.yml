@@ -7,48 +7,36 @@ permissions:
   contents: read
 concurrency: { group: try, cancel-in-progress: true }
 
+# Apple chip first, it's about 2.7 times faster. GitHub sometimes has no free Apple Mac for a long time,
+# so a tiny Linux job watches: if the Apple job still hasn't started after 10 minutes, the same steps
+# also run on Intel. Whichever finishes gives the build. If the Apple one starts later it runs too.
 jobs:
-  try:
-    # Both queues normally: GitHub sometimes has no free Mac in one of them.
-    # On this branch Intel only, the Apple ones are full (2026-12-22). Put macos-26 back before this goes to main.
-    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel] } }
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 120
+  arm:
+    name: arm
+    uses: ./.github/workflows/try-steps.yml
+    with: { mac: macos-26 }
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions: { actions: read }
+    outputs:
+      intel: ${{ steps.look.outputs.intel }}
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - run: cd Core && swift run corecheck
-      - run: xcodebuild -version && brew install xcodegen && xcodegen
-      - name: Build the real one
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
         run: |
-          set -o pipefail
-          xcodebuild build -scheme Sygnalist -configuration Release -destination generic/platform=iOS -derivedDataPath build SWIFT_ACTIVE_COMPILATION_CONDITIONS=TESTBUILD | xcbeautify --renderer github-actions
-          sh tools/pack.sh
-          strings -a build/Build/Products/Release-iphoneos/Sygnalist.app/Sygnalist > strings.txt && grep -q "Test alert rings at" strings.txt   # a file, so grep stopping early never breaks strings
-      - uses: actions/upload-artifact@v7
-        with: { name: "Sygnalist-test-unsigned-${{ matrix.mac }}", path: Sygnalist.ipa, retention-days: 30 }
-      - name: Pick a phone
-        run: |
-          id=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          phones = [(r, d["udid"]) for r, l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if d["name"] == "iPhone 17"]
-          print(max(phones, key=lambda p: [int(n) for n in p[0].rsplit("iOS-", 1)[1].split("-")])[1])')
-          echo "PHONE=$id" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$id" -b
-          xcrun simctl status_bar "$id" override --time 9:41 --batteryLevel 100 --cellularBars 4 --wifiBars 3
-          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-      - name: Build for the pretend phone
-        id: build
-        run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG TESTBUILD" | xcbeautify --renderer github-actions
-      - name: Ring the alert, add the widget
-        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/Tryout -resultBundlePath try.xcresult | xcbeautify --renderer github-actions
-      - name: The newest screens
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-      # This branch: the new tests plus the ones main failed on Intel (2026-12-22). Put the full list back before main.
-        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO -only-testing:AppTests/LockScreen -only-testing:AppTests/ChromeWait -only-testing:AppTests/TodayV3 -only-testing:AppTests/Screens/testPipeline -only-testing:AppTests/Screens/testCompany -only-testing:AppTests/Screens/testCalmFeed -only-testing:AppTests/Taps/testLine -only-testing:AppTests/Taps/testResumeToSending -only-testing:AppTests/FourMore -only-testing:AppTests/Prep/testPickATime -only-testing:AppTests/Prep/testPrep -only-testing:AppTests/Taps/testKilledOffline -resultBundlePath run.xcresult | xcbeautify --renderer github-actions
-      - name: Pictures
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: python3 tools/shots.py try.xcresult shots; python3 tools/shots.py run.xcresult shots
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        with: { name: "test-screens-${{ matrix.mac }}", path: shots, retention-days: 14 }
+          for i in $(seq 1 20); do
+            started=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" -q '[.jobs[] | select(.name | startswith("arm")) | select(.status == "in_progress" or .status == "completed")] | length' || echo 0)
+            if [ "${started:-0}" -gt 0 ]; then echo "intel=no" >> "$GITHUB_OUTPUT"; echo "the Apple Mac started"; exit 0; fi
+            sleep 30
+          done
+          echo "intel=yes" >> "$GITHUB_OUTPUT"; echo "no Apple Mac after 10 minutes, Intel takes it"
+  intel:
+    name: intel
+    needs: wait
+    if: ${{ needs.wait.outputs.intel == 'yes' }}
+    uses: ./.github/workflows/try-steps.yml
+    with: { mac: macos-26-intel }

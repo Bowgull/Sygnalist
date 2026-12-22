@@ -1,0 +1,107 @@
+# The app's checks and the build, run by app.yml on whichever Mac it picks.
+name: app steps
+on:
+  workflow_call:
+    inputs:
+      mac: { type: string, required: true }
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/cache@v6
+        with:
+          path: Core/.build
+          key: core-${{ inputs.mac }}-${{ hashFiles('Core/Package.swift') }}-${{ github.sha }}
+          restore-keys: core-${{ inputs.mac }}-${{ hashFiles('Core/Package.swift') }}-
+      - run: cd Core && swift run corecheck
+
+  screens:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: ${{ inputs.mac == 'macos-26-intel' && 120 || 60 }}
+    env:
+      # A stuck test fails on its own instead of sitting until the job's limit. Intel is about 2.7 times slower.
+      LIMITS: ${{ inputs.mac == 'macos-26-intel' && '-test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900' || '-test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300' }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Pick a phone, start it booting
+        run: sh tools/ci.sh phone
+      # Module caches only. Xcode rebuilds our own files after a fresh checkout anyway.
+      - name: Caches back
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            build/ModuleCache.noindex
+            build/SourcePackages
+          key: dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
+            dd-debug-${{ inputs.mac }}-
+      - run: sh tools/ci.sh xcodegen
+      - name: Build
+        id: build
+        run: set -o pipefail; xcodebuild build-for-testing -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build | xcbeautify --renderer github-actions
+      - name: Caches saved
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            build/ModuleCache.noindex
+            build/SourcePackages
+          key: dd-debug-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+      - name: Phone ready
+        run: sh tools/ci.sh ready
+      - name: Drive the app
+        run: set -o pipefail; xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO $LIMITS -skip-testing:AppTests/Still -skip-testing:AppTests/Tryout -resultBundlePath run.xcresult | tee run.log | xcbeautify --renderer github-actions
+      - name: Again with Reduce Motion
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          xcrun simctl spawn "$PHONE" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          xcodebuild test-without-building -scheme Sygnalist -destination "id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO $LIMITS -only-testing:AppTests/Still -resultBundlePath still.xcresult | xcbeautify --renderer github-actions
+      - name: Pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          python3 tools/shots.py run.xcresult shots
+          python3 tools/shots.py still.xcresult shots
+          grep AUDIT run.log > shots/audit.txt || true
+          cp run.log shots/
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          name: ${{ inputs.mac == 'macos-26-intel' && 'screens-intel' || 'screens' }}
+          path: shots
+          retention-days: 14
+
+  ipa:
+    needs: [core, screens]
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/ModuleCache.noindex
+            build/SourcePackages
+          key: dd-release-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            dd-release-${{ inputs.mac }}-${{ hashFiles('project.yml', 'Core/Package.swift') }}-
+            dd-release-${{ inputs.mac }}-
+      - run: sh tools/ci.sh xcodegen
+      - run: set -o pipefail; xcodebuild build -scheme Sygnalist -configuration Release -destination generic/platform=iOS -derivedDataPath build | xcbeautify --renderer github-actions
+      - name: Pack it, unsigned
+        run: sh tools/pack.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.mac == 'macos-26-intel' && 'Sygnalist-unsigned-intel' || 'Sygnalist-unsigned' }}
+          path: Sygnalist.ipa
+          retention-days: 30
