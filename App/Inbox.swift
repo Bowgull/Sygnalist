@@ -240,7 +240,12 @@ struct Pan: UIViewRepresentable {
             }
         }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard let v = view, let p = g as? UIPanGestureRecognizer, v.bounds.contains(p.location(in: v)) else { return false }
+            guard let v = view, let w = v.window, let p = g as? UIPanGestureRecognizer, v.bounds.contains(p.location(in: v)) else { return false }
+            // Only when the row is what's under the finger: not under a pushed page, a tray, or the other tab.
+            guard let hit = w.hitTest(p.location(in: w), with: nil) else { return false }
+            var up: UIView? = v
+            while let x = up, x !== hit { up = x.superview }
+            guard up != nil else { return false }
             let s = p.velocity(in: v)
             return abs(s.x) > abs(s.y) * 1.2
         }

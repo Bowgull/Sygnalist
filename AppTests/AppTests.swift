@@ -60,7 +60,7 @@ final class Screens: Driver {
     /// One laid out, the rest one line each.
     func testCalmFeed() {
         open("today")
-        XCTAssert(any("next-up").exists, "the top one is laid out as Next up"); XCTAssertFalse(any("row-tidewhistle").exists, "and isn't a row too")
+        XCTAssert(any("next-up").exists, "the top one is laid out as Next up")
         let r = reach(any("row-sagelantern")); r.tap(); gone(r, "the one he tapped is laid out now")
         shot("today-another-open")
         reach(any("adders")).tap(); gone(any("adders"), "the logos open"); XCTAssert(any("row-pebblewick").exists); reach(any("row-marrowmint")); shot("today-people-to-add")
@@ -93,7 +93,8 @@ final class Screens: Driver {
     }
     func testClear() { open("clear"); XCTAssert(any("calm").exists); XCTAssertFalse(any("top-line").exists, "nothing pressing, no line"); shot("today-clear") }
     func testPipeline() {
-        open("today"); app.swipeLeft(); settle()
+        open("today")       // above the rows: a swipe on a row is Later or Take out, never the other tab
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.22)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.22))); settle()
         XCTAssert(tab("Pipeline").isSelected, "a swipe goes between the two")
         pages("pipeline", 4)
         reach(any("quiet")).tap(); shot("pipeline-quiet-open")

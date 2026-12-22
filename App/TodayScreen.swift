@@ -14,7 +14,8 @@ struct TodayList: View {
     var body: some View {
         let now = store.now, t = state.today(now: now, open: store.open), b = t.inbox(now: now, pending: store.counting, chrome: state.chrome)
         let work: [Today.Item] = store.landed.map(Today.Item.landed) + (t.line.map { [.line($0)] } ?? []) + t.sending.map(Today.Item.sending) + t.making.filter { !$0.hasFailed }.map(Today.Item.making)
-        LazyVStack(alignment: .leading, spacing: 0) {
+        // A plain stack, not a lazy one: the sky band's negative padding and the row swipes need every row laid out.
+        VStack(alignment: .leading, spacing: 0) {
           Group {
             SkyBand(time: state.timeOfDay)
             NewsList()
