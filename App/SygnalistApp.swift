@@ -136,7 +136,7 @@ struct Home: View {
     @ViewBuilder private var pages: some View {
         if let s = store.shown {
             let t = TabView(selection: $store.tab) {
-                Page { if s.today(now: store.now).isClear, store.landed.isEmpty { Clear(state: s) } else { TodayList(state: s) } }.tag(0)
+                Page { TodayList(state: s) }.tag(0)
                 Page { PipelineList(state: s) }.tag(1)
             }
             #if os(iOS)

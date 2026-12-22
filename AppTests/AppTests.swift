@@ -44,6 +44,12 @@ class Driver: XCTestCase {
     }
     /// The whole page, a picture per screenful.
     func pages(_ name: String, _ count: Int) { for i in 1...count { shot("\(name)-\(i)"); if i < count { drag(from: 0.8, to: 0.2) } } }
+    /// A row on Today, opened. Resumes that aren't ready sit behind "N need a look".
+    func row(_ key: String) -> XCUIElement {
+        let r = any("row-" + key); if !r.exists, any("need-a-look").exists { reach(any("need-a-look")).tap(); settle() }
+        if !r.exists, any("adders").exists { reach(any("adders")).tap(); settle() }
+        return r
+    }
     func company(_ key: String) { reach(any("company-" + key)).tap(); XCTAssert(any("back").waitForExistence(timeout: 5)) }
 }
 
@@ -52,10 +58,10 @@ final class Screens: Driver {
     /// One laid out, the rest one line each.
     func testCalmFeed() {
         open("today")
-        let row = reach(any("folded-sagelantern")); XCTAssertFalse(any("folded-tidewhistle").exists, "the top one is laid out")
-        row.tap(); gone(any("folded-sagelantern"), "the one he tapped is laid out now"); XCTAssert(any("folded-tidewhistle").exists, "and the other folded")
+        XCTAssert(any("next-up").exists, "the top one is laid out as Next up"); XCTAssertFalse(any("row-tidewhistle").exists, "and isn't a row too")
+        let r = reach(any("row-sagelantern")); r.tap(); gone(r, "the one he tapped is laid out now")
         shot("today-another-open")
-        reach(any("adders")).tap(); gone(any("adders"), "the logos open"); XCTAssert(any("folded-pebblewick").exists); reach(any("folded-marrowmint")); shot("today-people-to-add")
+        reach(any("adders")).tap(); gone(any("adders"), "the logos open"); XCTAssert(any("row-pebblewick").exists); reach(any("row-marrowmint")); shot("today-people-to-add")
         reach(any("folded-job-ddd6cab933")).tap(); gone(any("folded-job-ddd6cab933"), "that job is laid out"); XCTAssert(any("folded-job-21dd55ff53").exists); shot("today-another-job")
     }
     func testTalking() {
@@ -83,7 +89,7 @@ final class Screens: Driver {
         let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if ok.waitForExistence(timeout: 3) { ok.tap() }
     }
-    func testClear() { open("clear"); XCTAssert(text("You're clear.").exists); shot("today-clear") }
+    func testClear() { open("clear"); XCTAssert(any("calm").exists); XCTAssertFalse(any("top-line").exists, "nothing pressing, no line"); shot("today-clear") }
     func testPipeline() {
         open("today"); app.swipeLeft(); settle()
         XCTAssert(tab("Pipeline").isSelected, "a swipe goes between the two")
@@ -111,7 +117,7 @@ final class Screens: Driver {
         open("today")
         reach(app.buttons["Change"].firstMatch).tap(); XCTAssert(any("edit").waitForExistence(timeout: 5)); shot("tray-change")
         app.buttons["Cancel"].tap(); gone(any("edit"), "cancel closes it")
-        reach(any("resume-maplewhim")).tap(); settle(); shot("resume-open")
+        reach(row("maplewhim")).tap(); settle(); shot("resume-open")
         reach(any("read-resume")).tap(); XCTAssert(any("close").waitForExistence(timeout: 5)); shot("tray-resume"); closeTray(); gone(any("close"), "close closes it")
         reach(app.buttons["Change the resume"]).tap(); XCTAssert(any("say").waitForExistence(timeout: 5)); shot("tray-ask")
     }
@@ -129,9 +135,9 @@ final class Messages: Driver {
         for _ in 0..<4 { app.swipeDown() }
         XCTAssert(text("Chrome was off").exists, "the reason is on the card")
         XCTAssertEqual(app.buttons.matching(identifier: "approve").count, 1, "only the one with an answer can be approved")
-        XCTAssert(any("new-message-otterby").exists, "and that one can be tapped again")
-        let row = any("new-message-kitepaper")
-        reach(row).doubleTap(); gone(row, "the row turns dark")
+        XCTAssert(any("row-otterby").exists, "and that one opens to say why")
+        let r = any("row-kitepaper")
+        reach(r).doubleTap(); gone(r, "the row turns dark")
         XCTAssert(app.descendants(matching: .any).matching(identifier: "reading").element(boundBy: 1).waitForExistence(timeout: 8), "two being read now")
         XCTAssertEqual(app.state, .runningForeground, "a tap never leaves the app"); shot("messages-reading")
     }
@@ -151,7 +157,7 @@ final class Taps: Driver {
         open("today"); let skip = any("skip-21dd55ff53")
         reach(skip).doubleTap(); gone(skip, "gone after one tap"); XCTAssertFalse(text("wasn't sent").exists)
         reach(any("folded-job-ddd6cab933")).tap(); reach(any("make-ddd6cab933")).tap(); gone(any("make-ddd6cab933"), "it moves to what the Mac is working on")
-        XCTAssert(reach(any("line"), up: true).label.contains("waiting")); shot("taps-making")
+        let l = reach(any("line"), up: true).label; XCTAssert(l.contains("waiting") || l.contains("in line"), l); shot("taps-making")
     }
     /// Two taps for each key on the line, and a double tap is only one.
     func testLine() {
@@ -175,7 +181,7 @@ final class Taps: Driver {
     // Known flaky on the slow intel runner (2026-12-22): "Timed out while evaluating UI query". Passes on the fast runner and on main.
     func testResumeToSending() {
         open("today")
-        reach(any("resume-maplewhim")).tap()
+        reach(row("maplewhim")).tap()
         reach(any("missing")).tap(); settle(); shot("missing-open")
         XCTAssertFalse(any("send-application").exists && any("send-application").isEnabled, "nothing goes before both yeses")
         reach(any("questions")).tap(); let yes = any("these-are-right"); XCTAssert(yes.waitForExistence(timeout: 5)); XCTAssertFalse(yes.isEnabled, "dim until all are filled"); shot("questions-1")
@@ -238,14 +244,33 @@ final class Prep: Driver {
     /// They sent times: he picks one, reads the yes, and only Approve sends it.
     func testPickATime() {
         open("times")
-        let row = any("folded-beaconberry"); if row.exists { reach(row).tap(); settle() }
+        let r = any("row-beaconberry"); if r.exists { reach(r).tap(); settle() }
         reach(text("What works for you")); drag(from: 0.6, to: 0.45); shot("time-card")
         let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "slot-")).firstMatch
         reach(first).tap()
         XCTAssert(text("works for me").waitForExistence(timeout: 3), "the yes he reads"); shot("time-picked")
         reach(any("approve")).tap(); XCTAssert(text("Sending").waitForExistence(timeout: 3), "the ten seconds to take it back"); shot("time-sending")
-        let link = any("folded-otterby"); if link.exists { reach(link).tap(); settle() }
+        let link = any("row-otterby"); if link.exists { reach(link).tap(); settle() }
         reach(any("open-link")); shot("time-booking-page")
+    }
+}
+
+final class TodayV3: Driver {
+    /// The forest, one pressing line, the lanes, and a swipe that never changes tabs.
+    func testInbox() {
+        open("today"); shot("v3-top")
+        XCTAssert(any("top-line").exists, "one pressing line"); XCTAssert(any("next-up").exists, "Next up laid out")
+        for k in ["talk", "add", "apply", "stop"] { XCTAssert(reach(any("lane-" + k)).exists, "the \(k) lane") }
+        reach(any("lane-talk"), up: true); shot("v3-lanes")
+        let r = reach(any("row-sagelantern")); r.swipeRight(velocity: .slow)
+        XCTAssert(text("Back tomorrow at 7").waitForExistence(timeout: 3), "a swipe right is Later"); XCTAssert(tab("Today").isSelected, "and never switches tabs"); shot("v3-later")
+        any("undo").tap(); XCTAssert(any("row-sagelantern").waitForExistence(timeout: 5), "Undo brings it back")
+        reach(any("row-sagelantern")).swipeLeft(velocity: .slow)
+        XCTAssert(text("Off your list").waitForExistence(timeout: 3), "a swipe left is Take out"); XCTAssert(tab("Today").isSelected, "still Today"); shot("v3-take-out")
+        any("undo").tap(); settle()
+        let lane = reach(any("lane-apply")); lane.tap(); settle(); XCTAssertFalse(any("need-a-look").exists, "a lane folds from its heading"); shot("v3-folded")
+        app.terminate(); open("today"); reach(any("lane-apply")); XCTAssertFalse(any("need-a-look").exists, "and stays folded after a relaunch")
+        any("lane-apply").tap(); settle(); XCTAssert(reach(any("need-a-look")).exists, "open again")
     }
 }
 
@@ -253,11 +278,11 @@ final class NoDeadEnds: Driver {
     /// A stopped row opens to say why, and only goes again or away when he says so.
     func testStuck() {
         open("today")
-        reach(any("stuck-prep000001")).tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "a tap opens why, it doesn't rerun"); shot("stuck-making")
+        reach(any("row-prep000001")).tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "a tap opens why, it doesn't rerun"); shot("stuck-making")
         XCTAssert(any("try-again").exists, "the Mac said another go can work"); any("take-out").tap()
         XCTAssert(text("Tap again").waitForExistence(timeout: 2), "the first tap only arms it"); shot("stuck-take-out-armed")
         any("take-out").tap(); gone(any("why"), "two taps take it out")
-        reach(any("resume-plumtrail")).tap(); settle(); reach(any("take-out")); shot("stuck-resume")
+        reach(row("plumtrail")).tap(); settle(); reach(any("take-out")); shot("stuck-resume")
         let q = any("sending-otterby"); if q.exists { reach(q).tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "in line says why"); shot("stuck-queued"); closeTray() }
         tab("Pipeline").tap(); settle(); XCTAssertFalse(text("Talking").exists, "no Talking group"); shot("pipeline-no-talking")
     }
@@ -272,7 +297,7 @@ final class FourMore: Driver {
         reach(any("due-d0000001")).tap(); XCTAssert(text("Due ").waitForExistence(timeout: 5)); shot("due-take-home")
         any("due-done").tap(); gone(any("due-d0000001"), "Done takes it away")
         reach(text("Reposted")); shot("job-reposted")
-        reach(any("resume-cinderbell")).tap(); settle(); reach(any("read-cover")); shot("resume-cover"); any("read-cover").tap(); XCTAssert(any("approve-cover").waitForExistence(timeout: 5)); shot("cover-letter")
+        reach(row("cinderbell")).tap(); settle(); reach(any("read-cover")); shot("resume-cover"); any("read-cover").tap(); XCTAssert(any("approve-cover").waitForExistence(timeout: 5)); shot("cover-letter")
         any("approve-cover").tap(); settle(); XCTAssert(text("Your cover letter").waitForExistence(timeout: 10), "approved")
         tab("Pipeline").tap(); settle(); reach(any("add-interview")).tap(); XCTAssert(any("add-it").waitForExistence(timeout: 5), "the tray opens"); shot("add-interview")
         any("add-it").tap(); settle(); shot("add-interview-missing")
@@ -283,7 +308,7 @@ final class FourMore: Driver {
 final class Access: Driver {
     let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     func testBigToday() { open("today", big); pages("big-today", 5) }
-    func testBigResume() { open("today", big); reach(any("resume-maplewhim")).tap(); settle(); pages("big-resume", 3) }
+    func testBigResume() { open("today", big); reach(row("maplewhim")).tap(); settle(); pages("big-resume", 3) }
     func testBigPrep() { open("day", big); tab("Pipeline").tap(); company("tidewhistle"); reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5)); shot("big-prep-card"); drag(from: 0.7, to: 0.3); shot("big-prep-card-2") }
     func testBigWeather() { open("today", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); shot("biggest-weather"); open("today", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]); tab("Pipeline").tap(); settle(); shot("biggest-pipeline") }
     func testBigCompany() { open("today", big); tab("Pipeline").tap(); settle(); shot("big-pipeline"); company("tidewhistle"); pages("big-company", 3) }
@@ -311,7 +336,7 @@ final class Still: Driver {
     func testReduceMotion() {
         XCTAssert(UIAccessibility.isReduceMotionEnabled, "Reduce Motion isn't on, so this proves nothing")
         open("today"); shot("still-today")
-        reach(any("resume-maplewhim")).tap(); settle(); shot("still-resume")
+        reach(row("maplewhim")).tap(); settle(); shot("still-resume")
         tab("Pipeline").tap(); settle(); shot("still-pipeline")
     }
 }

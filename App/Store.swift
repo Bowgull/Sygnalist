@@ -185,6 +185,7 @@ enum Tray: Identifiable, Equatable {
     func tap(_ tap: Tap?) {
         guard let tap else { Buzz.trouble(); load(); return }
         Buzz.key()
+        if ["act", "approve", "applyforme", "invite", "due", "cover", "learn"].contains(tap.path) { Tock.play() }    // something cleared
         Task {
             do { try await box.add(tap) } catch Outbox.Trouble.tooLong { tell("Too long to send: " + tap.title); return } catch { tell("The phone couldn't save that tap: " + tap.title); return }
             waiting = await box.waiting

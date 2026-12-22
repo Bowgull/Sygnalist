@@ -1,58 +1,212 @@
 import SwiftUI
 import SygnalistCore
 
-/// What needs him, in the order Core gives it.
+/// Today v3: the forest behind the top, one pressing line, Due soon as a strip, Next up laid out, then the lanes.
 struct TodayList: View {
     var state: MacState
     @EnvironmentObject private var store: Store
+    @State private var openRow: String?
+    @State private var shut: [String: Bool] = Dictionary(uniqueKeysWithValues: ["due", "talk", "add", "apply", "stop"].map { ($0, Folds.shut($0)) })
+    @State private var allTalk = false
+    @State private var addsOpen = false
+    @State private var lookOpen = false
 
     var body: some View {
-        let t = state.today(now: store.now, open: store.open)
+        let now = store.now, t = state.today(now: now, open: store.open), b = t.inbox(now: now, pending: store.counting)
+        let work: [Today.Item] = store.landed.map(Today.Item.landed) + (t.line.map { [.line($0)] } ?? []) + t.sending.map(Today.Item.sending) + t.making.filter { !$0.hasFailed }.map(Today.Item.making)
         LazyVStack(alignment: .leading, spacing: 0) {
+          Group {
+            SkyBand(time: state.timeOfDay)
             NewsList()
             if let l = store.noticed.first { Noticed(learned: l).id(l.id).transition(.opacity) }
             if let n = t.interview {
                 if t.isInterviewDay { Board(at: n.at).frame(maxWidth: .infinity).padding(.bottom, 10) }
                 NextUp(interview: n, isToday: t.isInterviewDay)
             }
-            ForEach(t.sections(opened: store.opened, pending: store.counting, landed: store.landed, now: store.now)) { s in
-                Heading(s.title, s.count > 0 ? s.count : nil)
-                ForEach(s.items) { i in
-                    row(i)
-                    // Rows sit close together. A laid-out card gets a line on both sides.
-                    if let n = s.items.firstIndex(of: i).map({ $0 + 1 }), n < s.items.count { if isSlim(i), isSlim(s.items[n]) { Color.clear.frame(height: 8) } else { Gap() } }
+            if !work.isEmpty { VStack(spacing: 8) { ForEach(work) { item($0) } }.opacity(0.92).padding(.bottom, 18).padding(.top, 6) }
+            if let top = b.top { TopLine(text: top, hot: b.hot) }
+            if !t.due.isEmpty {
+                LaneHeading(key: "due", title: "Due soon", count: t.due.count, colour: Color(hex: 0xF08A5D), icon: .clock, shut: fold("due"))
+                if shut["due"] != true { DueStrip(due: t.due).padding(.bottom, 20) }
+            }
+            ForEach(t.after) { HowDidItGo(company: $0).padding(.bottom, 12) }
+            ForEach(t.reading) { ReadingRow(making: $0).padding(.bottom, 10) }
+          }
+          Group {
+            if let n = b.next { NextUpFrame { CardView(card: n) } }
+            ForEach(t.prep + t.other) { CardView(card: $0).padding(.bottom, 14) }
+            lane(.talk, b.talk.count) {
+                let l = allTalk || b.talk.count <= 5 ? b.talk : Array(b.talk.prefix(4))
+                ForEach(l) { row($0, .talk) }
+                if l.count < b.talk.count { more("Show \(b.talk.count - l.count) more", "show-all") { allTalk = true } }
+            }
+            lane(.add, b.add.count) {
+                if addsOpen || b.add.count == 1 {
+                    ForEach(b.add) { row($0, .add) }
+                    if b.add.count > 1 { more("Fold them up", "adds-fold") { addsOpen = false } }
+                } else { StackRow(cards: b.add, title: "\(b.add.count) companies", line: adders(b.add), id: "adders") { addsOpen = true } }
+            }
+            lane(.apply, b.ready.count + b.look.count) {
+                ForEach(b.ready) { row($0, .apply) }
+                if lookOpen { ForEach(b.look) { row($0, .apply) }; more("Fold them up", "look-fold") { lookOpen = false } }
+                else if !b.look.isEmpty { StackRow(cards: b.look, title: "\(b.look.count) need a look", line: "Questions, sign-ins and checks", id: "need-a-look") { lookOpen = true } }
+            }
+            lane(.stop, b.stopped.count) {
+                ForEach(b.stopped) { m in
+                    if let tap = store.pending(m.id) { GoneRow(logo: m.logo, name: m.title, tap: tap) } else {
+                        InboxRow(id: m.id, logo: m.logo, badge: .stopped, colour: Inbox.Lane.stop.colour, name: m.title, why: m.problem, bad: true,
+                                 later: .takeOut(m, .later), out: .takeOut(m)) { Buzz.key(); store.tray = .stuck(id: m.id) }
+                    }
                 }
             }
+          }
+          Group {
+            if b.isEmpty, t.reading.isEmpty, t.after.isEmpty, t.prep.isEmpty, t.other.isEmpty {
+                Text("Nothing needs you right now.").font(.rf(17)).foregroundColor(Look.lilac).padding(.vertical, 18).accessibilityIdentifier("calm")
+            }
+            if !t.jobs.isEmpty {
+                Heading("New jobs", t.jobs.count)
+                let laid = Today.laidOut(t.jobs.map(\.id), opened: store.opened.job)
+                ForEach(t.jobs) { j in
+                    if j.id == laid { Notice(job: j).transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity))) }
+                    else {
+                        FoldedRow(id: "job-" + j.id, logo: j.logo, title: j.role ?? j.company, line: [j.company, j.pay?.isEmpty == false ? Words.pay(j.pay) : nil].compactMap { $0 }.joined(separator: ", "),
+                                  flag: j.repostLine(now: now) ?? (j.cover == true ? "Asks for a cover letter" : nil), flagHot: j.repost != nil) { store.lay { $0.job = j.id } }
+                            .padding(.bottom, 8)
+                    }
+                }
+            }
+          }
         }
         .padding(.bottom, 36)
     }
 
-    @ViewBuilder private func row(_ item: Today.Item) -> some View {
-        switch item {
-        case .reading(let m): ReadingRow(making: m)
-        case .due(let d): DueRow(due: d)
-        case .card(let c): CardView(card: c)
-        case .folded(let c):
-            FoldedRow(id: c.companyKey, logo: c.logo, title: c.kind == .people ? c.companyName : c.who ?? c.title, line: c.foldedLine) {
-                store.lay { if c.kind == .people { $0.adder = c.id } else { $0.person = c.id } }
+    private func fold(_ k: String) -> Binding<Bool> { Binding(get: { shut[k] ?? false }, set: { shut[k] = $0 }) }
+    @ViewBuilder private func lane<Rows: View>(_ l: Inbox.Lane, _ n: Int, @ViewBuilder rows: () -> Rows) -> some View {
+        if n > 0 {
+            LaneHeading(key: l.rawValue, title: l.title, count: n, colour: l.colour, icon: l.icon, shut: fold(l.rawValue))
+            if shut[l.rawValue] != true { rows() }
+            Color.clear.frame(height: 10)
+        }
+    }
+    /// A row, or the whole card once he opens it, or what's happening to it while its ten seconds run.
+    @ViewBuilder private func row(_ c: Card, _ l: Inbox.Lane) -> some View {
+        if let tap = store.pending(c.id), tap.path == "act" { GoneRow(logo: c.logo, name: name(c), tap: tap) }
+        else if openRow == c.id || store.pending(c.id) != nil || c.send?.state != nil || store.open?.id == c.id {
+            CardView(card: c).padding(.bottom, 14).transition(.opacity)
+        } else {
+            let why = Inbox.why(c), unread: Bool = { if case .unread? = c.talkStep { return true }; return false }()
+            InboxRow(id: c.companyKey, logo: c.logo, badge: Inbox.badge(c), colour: l.colour, name: name(c), why: why.text, bad: why.bad, lit: unread,
+                     ago: [.reply, .accepted, .invite, .followup].contains(c.kind) ? ago(c.at) : nil, later: .putAway(c, .later), out: .putAway(c, .drop)) {
+                Buzz.key()
+                if case .unread(_?)? = c.talkStep { store.tray = .stuck(id: c.id) }
+                else if unread { store.tap(.open(c)) }
+                else { withAnimation(UIStill.on ? nil : Look.arrive) { openRow = c.id; if c.kind == .resume { store.open = (c.id, c.group) } } }
             }
-        case .adders(let l): AddersRow(cards: l)
-        case .foldedJob(let j):
-            FoldedRow(id: "job-" + j.id, logo: j.logo, title: j.role ?? j.company, line: [j.company, j.pay?.isEmpty == false ? Words.pay(j.pay) : nil].compactMap { $0 }.joined(separator: ", "),
-                      flag: j.repostLine(now: store.now) ?? (j.cover == true ? "Asks for a cover letter" : nil), flagHot: j.repost != nil) { store.lay { $0.job = j.id } }
-        case .after(let c): HowDidItGo(company: c)
+        }
+    }
+    private func name(_ c: Card) -> String { c.kind == .people || c.kind == .resume ? c.companyName : store.person(c).name }
+    private func adders(_ l: [Card]) -> String {
+        let firsts = l.prefix(3).compactMap { ($0.people ?? []).first { $0.state != "no" }.map { Words.first($0.name) } }
+        return firsts.isEmpty ? "People to add" : firsts.joined(separator: ", ") + (l.count > 3 ? " and more to add" : " to add")
+    }
+    private func ago(_ ms: Double?) -> String? {
+        guard let ms else { return nil }
+        let m = store.now.timeIntervalSince1970 / 60 - ms / 60000
+        return m < 60 ? "\(max(1, Int(m)))m" : m < 1440 ? "\(Int(m / 60))h" : "\(Int(m / 1440))d"
+    }
+    private func more(_ t: String, _ id: String, _ go: @escaping () -> Void) -> some View {
+        Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { go() } } label: { Text(t).font(.rf(15, .bold)).foregroundColor(Look.lilac).frame(maxWidth: .infinity, minHeight: 44) }
+            .buttonStyle(RowStyle()).accessibilityIdentifier(id)
+    }
+    @ViewBuilder private func item(_ i: Today.Item) -> some View {
+        switch i {
         case .landed(let c): Button { store.path.append(c.companyKey) } label: { WorkRow(logo: c.logo, title: c.title, line: c.role ?? "", tag: .sent) }.buttonStyle(RowStyle())
         case .sending(let c): SendingRow(card: c)
         case .making(let m): MakingRow(making: m)
         case .line(let l): LineCard(line: l)
-        case .job(let j): Notice(job: j).transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+        default: EmptyView()
         }
     }
-    private func isSlim(_ item: Today.Item) -> Bool {
-        switch item {
-        case .card(let c): if case .unread? = c.talkStep { return true }; return c.kind == .resume
-        case .after: return false
-        default: return true
+}
+
+/// Many logos stacked into one row. A tap opens them.
+struct StackRow: View {
+    var cards: [Card]
+    var title: String
+    var line: String
+    var id: String
+    var tap: () -> Void
+    var body: some View {
+        Button { Buzz.key(); withAnimation(UIStill.on ? nil : Look.arrive) { tap() } } label: {
+            HStack(spacing: 12) {
+                HStack(spacing: -12) { ForEach(cards.prefix(5)) { Logo(named: $0.logo, size: 34).overlay(RoundedRectangle(cornerRadius: 10).stroke(Look.parchment, lineWidth: 2.5)) } }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.rf(17, .bold))
+                    Text(line).font(.rf(15)).foregroundColor(Look.brown).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                IconView(.next, size: 16).foregroundColor(Look.brown)
+            }
+            .foregroundColor(Look.ink).padding(.horizontal, 12).frame(minHeight: 64).background(RoundedRectangle(cornerRadius: 14).fill(Look.parchment))
+        }
+        .buttonStyle(RowStyle()).padding(.bottom, 10).accessibilityElement(children: .combine).accessibilityIdentifier(id)
+    }
+}
+
+/// The top Yapping row, laid out in a gold frame with its "Next up" tab.
+struct NextUpFrame<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Look.gold.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Look.gold, lineWidth: 2.5))
+            .shadow(color: Look.gold.opacity(0.12), radius: 15, y: 10)
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 6) { IconView(.go, size: 15); Text("Next up").font(.rf(14, .heavy)) }
+                    .foregroundColor(Look.goldInk).padding(.horizontal, 12).frame(height: 28)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(Look.gold)).offset(x: 14, y: -14)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("next-up")
+            }
+            .padding(.top, 22).padding(.bottom, 26)
+    }
+}
+
+/// Due soon, one strip of cards that scrolls sideways, the closest first.
+struct DueStrip: View {
+    var due: [Due]
+    @EnvironmentObject private var store: Store
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) { ForEach(due) { DueChip(due: $0) } }.padding(.horizontal, 20).padding(.vertical, 2)
+        }
+        .padding(.horizontal, -20)
+    }
+}
+struct DueChip: View {
+    var due: Due
+    @EnvironmentObject private var store: Store
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            let u = due.urgency(store.now)
+            Button { Buzz.key(); store.tray = .due(id: due.id) } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(due.left(store.now)).font(.rf(15, .bold)).foregroundColor(DueRow.ink(u)).frame(maxWidth: .infinity, alignment: .trailing)
+                    HStack(alignment: .top, spacing: 8) {
+                        Logo(named: due.logo, size: 36)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(due.name).font(.rf(16, .bold)).lineLimit(1)
+                            Text(due.what).font(.rf(14)).foregroundColor(Look.brown).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .foregroundColor(Look.ink).padding(12).frame(width: 168, alignment: .topLeading).frame(minHeight: 110, alignment: .top)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Look.parchment))
+                .overlay { if u >= .today { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xB8431E), lineWidth: 3) } }
+            }
+            .buttonStyle(RowStyle())
+            .accessibilityElement(children: .combine).accessibilityLabel("\(due.name), \(due.what), due in \(due.left(store.now))").accessibilityIdentifier("due-" + due.id)
         }
     }
 }

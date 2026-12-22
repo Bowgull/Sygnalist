@@ -30,6 +30,11 @@ struct SettingsPage: View {
             Section_("What I'm looking for") { ForEach(["Pay floor", "Places", "Job types", "Never list"], id: \.self) { valueRow($0) } }
             Section_("Look and feel") {
                 switchRow("Tap buzz", on: true)
+                SetRow("Sounds") {
+                    Button { Buzz.key(); sounds.toggle(); if sounds { Tock.play() } } label: { Text(sounds ? "On" : "Off").font(.rf(13, .bold)).frame(minWidth: 52, minHeight: 30) }
+                        .buttonStyle(SwitchStyle(on: sounds)).accessibilityLabel("Sounds").accessibilityValue(sounds ? "On" : "Off").accessibilityHint("A soft tock when something is cleared. The silent switch mutes it.")
+                        .accessibilityIdentifier("switch-Sounds")
+                }
                 SetRow("Motion") { Text("Follows your iPhone") }
                 SetRow("Light") { Text("Follows the clock") }
             }
@@ -55,6 +60,7 @@ struct SettingsPage: View {
 
     private func day(_ at: Date) -> String { DoneLog.dayWord(at, now: store.now) + " " + Words.clock(at) }
 
+    @AppStorage("sounds") private var sounds = true
     private func switchRow(_ k: String, on start: Bool) -> some View {
         let on = state.settings[k].map { $0 != "off" } ?? start
         return SetRow(k) {

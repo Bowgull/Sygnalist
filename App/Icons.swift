@@ -27,6 +27,12 @@ enum Icon: String, CaseIterable {
     case up = "M12 19V6M6 11l6-6 6 6"
     case again = "M19.5 12a7.5 7.5 0 1 1 -2.2 -5.300M19.500 3.500v4h-4"
     case pause = "M9 5v14M15 5v14"
+    case talk = "M4 5h16v11H10l-5 4v-4H4z"
+    case personYes = "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7zM2 21c0-4 3-6 7-6c4 0 7 2 7 6M16 12l2.5 2.5L23 10"
+    case personAdd = "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7zM2 21c0-4 3-6 7-6c4 0 7 2 7 6M19 8v6M16 11h6"
+    case replyBack = "M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3"
+    case go = "M5 12h14M13 6l6 6-6 6"
+    case warn = "M12 8v5M12 17v.01M10.3 3.9L2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
     case cog = "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"
 }
 

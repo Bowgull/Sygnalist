@@ -188,8 +188,8 @@ public struct Tap: Codable, Equatable, Identifiable, Sendable {
         return Tap("atcomputer", ["id": .text(card.id)], title: "Email about " + card.title)
     }
     /// Take out something the Mac couldn't finish. The same put-away as a card's.
-    public static func takeOut(_ making: Making, at: Date = Date()) -> Tap {
-        Tap("act", ["id": .text(making.id), "what": .text("drop"), "title": .text(String(making.title.prefix(60)))], title: making.title, undo: true, at: at)
+    public static func takeOut(_ making: Making, _ what: PutAway = .drop, at: Date = Date()) -> Tap {
+        Tap("act", ["id": .text(making.id), "what": .text(what.rawValue), "title": .text(String(making.title.prefix(60)))], title: making.title, undo: true, at: at)
     }
     public static func retry(_ making: Making) -> Tap { Tap("retry", ["id": .text(making.id)], title: making.title) }
 

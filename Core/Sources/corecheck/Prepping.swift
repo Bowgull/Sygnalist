@@ -230,3 +230,21 @@ func fourMore() {
     check(Tap.addInterview(company: "A", who: "", at: now - 4 * 86400, how: .video, link: "", now: now) == nil, "not long ago")
     check(Tap.addInterview(company: "A", who: "", at: now + 181 * 86400, how: .video, link: "", now: now) == nil, "not too far ahead")
 }
+
+/// Today v3: one pressing line, Next up, and the lanes.
+func inboxCheck() {
+    let s = state(fixture("today"))!, t = s.today(now: s.at), b = t.inbox(now: s.at)
+    check(b.next != nil, "the top Yapping row is laid out as Next up")
+    same(b.next?.talkStep, .approve, "the one with a draft ready")
+    check(!b.talk.contains { $0.id == b.next?.id }, "and isn't a row too")
+    same(b.waiting, b.talk.count + 1, "people waiting counts Next up")
+    same(b.stopped.map(\.title), ["Copperwren"], "what the Mac couldn't finish")
+    check(b.top != nil, "something pressing")
+    var calm = Today(); calm.interview = nil; same(calm.inbox(now: s.at).top, nil, "nothing pressing: no line at all")
+    calm.ready = t.ready; check(calm.inbox(now: s.at).top?.hasSuffix("ready for your yes to apply") == true || t.ready.isEmpty, "ready ones last")
+    var due = t; due.due = [try! JSONDecoder().decode(Due.self, from: JSONSerialization.data(withJSONObject: ["id": "d", "co": "hollowoak", "name": "Hollow Oak", "kind": "code", "what": "Sign-in code", "code": "1", "at": (s.at.timeIntervalSince1970 + 12 * 60) * 1000]))]
+    same(due.inbox(now: s.at).top, "Hollow Oak sign-in code: 12 min", "due within the hour beats everything"); check(due.inbox(now: s.at).hot, "and is warm")
+    let acc = t.people.first { $0.kind == .accepted }!
+    same(Inbox.badge(acc), .accepted, "an accept wears a person with a check")
+    same(Inbox.why(acc).text, "Accepted. Hello drafted", "and says its hello is drafted")
+}
