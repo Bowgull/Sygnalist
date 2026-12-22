@@ -89,12 +89,12 @@ struct TimeCard: View {
     @State private var more = false
     private let grid = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
     var body: some View {
-        let who = store.person(card), at = picked ?? card.slot, waiting = store.pending(card.id)
+        let who = store.person(card), at = picked ?? card.slot, waiting = store.pending(card.id), days = card.days(now: store.now)
         VStack(alignment: .leading, spacing: 0) {
             CardHead(key: card.companyKey, logo: card.logo, face: onPage ? (who.name, true) : nil, title: who.name, line: who.line, onPage: onPage)
             if let wrote = card.wrote { Say(text: wrote, who: .them) }
             if waiting == nil, card.send?.isBusy != true {
-                ForEach(card.days(now: store.now), id: \.day) { d in
+                ForEach(days, id: \.day) { d in
                     Text(d.day).font(.rf(16, .bold)).foregroundColor(Look.cream).padding(.top, 16).accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: grid, spacing: 8) {
                         ForEach(d.times, id: \.self) { t in
@@ -121,8 +121,8 @@ struct TimeCard: View {
                                 .buttonStyle(KeyStyle(kind: .leaf, wide: true))
                                 .accessibilityLabel("Approve, sends this to \(who.name)").accessibilityIdentifier("approve")
                         }
-                        Button { store.tray = .change(card: card.id, start: card.draft ?? "Hey " + Words.first(who.name) + ", none of those work for me, sorry. Do you have anything on ") } label: {
-                            HStack(spacing: 8) { IconView(.pen); Text("None of these").lineLimit(1).minimumScaleFactor(0.75) }
+                        Button { store.tray = .change(card: card.id, start: card.draft ?? "Hey " + Words.first(who.name) + (days.isEmpty ? ", " : ", none of those work for me, sorry. Do you have anything on ")) } label: {
+                            HStack(spacing: 8) { IconView(.pen); Text(days.isEmpty && card.book == nil ? "Write back" : "None of these").lineLimit(1).minimumScaleFactor(0.75) }
                         }
                         .buttonStyle(KeyStyle(kind: at == nil && card.book == nil ? .gold : .no, wide: at == nil && card.book == nil)).accessibilityIdentifier("none")
                         Button { withAnimation(Look.arrive) { more.toggle() } } label: { IconView(.more) }.buttonStyle(KeyStyle(kind: .no, square: true)).accessibilityLabel(more ? "Less" : "More")

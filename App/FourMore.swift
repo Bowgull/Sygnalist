@@ -123,8 +123,11 @@ struct AddInterviewTray: View {
                     label("With")
                     field($who, "With")
                     label("When")
-                    DatePicker("When", selection: Binding(get: { when }, set: { when = $0; picked = true }), in: Date().addingTimeInterval(-3 * 86400)...Date().addingTimeInterval(180 * 86400))
-                        .labelsHidden().font(.rf(16)).padding(.top, 4).accessibilityLabel("When")
+                    HStack(spacing: 8) {
+                        pick(Words.longDay(when), .date, "Day").frame(maxWidth: .infinity)
+                        pick(Words.clock(when), .hourAndMinute, "Time").frame(width: 120)
+                    }
+                    .padding(.top, 4)
                     label("How")
                     HStack(spacing: 8) {
                         ForEach(Tap.How.allCases, id: \.self) { h in
@@ -144,6 +147,18 @@ struct AddInterviewTray: View {
                 .buttonStyle(KeyStyle(kind: .gold, wide: true)).accessibilityIdentifier("add-it")
         }
         .foregroundColor(Look.ink)
+    }
+    /// Looks like the other fields. The iPhone's own picker sits on top, see-through, so a tap opens it.
+    private func pick(_ shown: String, _ part: DatePickerComponents, _ name: String) -> some View {
+        Text(shown).font(.rf(16)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).padding(10)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Look.card))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(hex: 0xCDB487), lineWidth: 2))
+            .accessibilityHidden(true)
+            .overlay {
+                DatePicker(name, selection: Binding(get: { when }, set: { when = $0; picked = true }), in: Date().addingTimeInterval(-3 * 86400)...Date().addingTimeInterval(180 * 86400), displayedComponents: part)
+                    .labelsHidden().scaleEffect(x: 3, y: 1.2).opacity(0.02).clipped().accessibilityLabel(name)
+            }
+            .clipped()
     }
     private func label(_ t: String) -> some View { Text(t).font(.rf(15, .bold)).foregroundColor(Look.brown).padding(.top, 16) }
     private func field(_ b: Binding<String>, _ name: String, bad: Bool = false) -> some View {

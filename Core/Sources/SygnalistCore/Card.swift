@@ -311,14 +311,46 @@ extension Card {
 }
 
 extension Card {
-    /// Times to pick from: the ones still ahead, by day.
+    /// Times to pick from: the ones still ahead, by day. None at all if any of them disagrees with what they wrote:
+    /// then he reads the message and answers in his own words.
     public func days(now: Date, _ cal: Calendar = .current) -> [(day: String, times: [Date])] {
         var out: [(day: String, times: [Date])] = []
+        guard slotsFit(cal) else { return out }
         for t in slots where t > now {
             let d = Words.longDay(t, cal)
             if out.last?.day == d { out[out.count - 1].times.append(t) } else { out.append((d, [t])) }
         }
         return out
+    }
+    /// Every time the Mac read out of the message matches its words: the days it names, and "morning", "afternoon",
+    /// "after 2" or "before 11" said with a day (or before any day, for all of them). A message that names nothing fits.
+    public func slotsFit(_ cal: Calendar = .current) -> Bool {
+        let names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+        let words = (wrote ?? "").lowercased().replacingOccurrences(of: "(\\d)([a-z])", with: "$1 $2", options: .regularExpression).components(separatedBy: CharacterSet.letters.union(.decimalDigits).inverted).filter { !$0.isEmpty }
+        // Each named day keeps the words after it, up to the next day. Words before any day hold for all.
+        var all: [String] = [], byDay: [Int: [String]] = [:], day: Int?
+        for w in words {
+            let n = names.firstIndex(where: { w == $0 || w == $0 + "s" || (w.count >= 3 && w.count < $0.count && $0.hasPrefix(w) && ["mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun"].contains(w)) })
+            if let n { day = n + 1; byDay[n + 1, default: []] += [] } else if let day { byDay[day]! += [w] } else { all += [w] }
+        }
+        func ok(_ hour: Int, _ minute: Int, _ said: [String]) -> Bool {
+            let at = Double(hour) + Double(minute) / 60
+            if said.contains("morning"), at >= 12 { return false }
+            if said.contains("afternoon"), at < 12 || at >= 18 { return false }
+            if said.contains("evening"), at < 17 { return false }
+            for (i, w) in said.enumerated() where (w == "after" || w == "before") && i + 1 < said.count {
+                guard var h = Int(said[i + 1]), (1...23).contains(h) else { continue }
+                let pm = i + 2 < said.count ? said[i + 2] : ""
+                if pm == "pm" && h < 12 || pm != "am" && h < 8 { h += 12 }   // "after 2" in office hours is 2 PM
+                if w == "after" ? at < Double(h) : at > Double(h) { return false }
+            }
+            return true
+        }
+        return slots.allSatisfy { t in
+            let c = cal.dateComponents([.weekday, .hour, .minute], from: t), h = c.hour ?? 0, m = c.minute ?? 0
+            if !byDay.isEmpty { guard let said = byDay[c.weekday ?? 0] else { return false }; return ok(h, m, all + said) }
+            return ok(h, m, all)
+        }
     }
     /// A card that offers times and still waits on him.
     public var isPicking: Bool { kind == .reply && !slots.isEmpty && send?.isBusy != true && send?.state != "sent" }

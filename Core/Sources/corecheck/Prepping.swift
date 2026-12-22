@@ -129,6 +129,19 @@ func prep() async {
     same(card(["slots": [ms(t0)], "slot": ms(next)]).slot, nil, "a pick that isn't one of the times is none")
     check(!card(["slots": [ms(t0)], "send": ["state": "sending"]]).isPicking, "not while it sends")
     check(!card([:]).isPicking, "no times, no picking")
+    // The times must say what the message says, or none are offered.
+    var ny = Calendar(identifier: .gregorian); ny.timeZone = TimeZone(identifier: "America/New_York")!
+    let at = { (d: Int, h: Int, m: Int) -> Double in ny.date(from: DateComponents(year: 2030, month: 6, day: d, hour: h, minute: m))!.timeIntervalSince1970 * 1000 }
+    let said = "I have Thursday morning or Friday after 2. What works for you?"
+    let good = card(["wrote": said, "slots": [at(13, 9, 30), at(13, 10, 30), at(14, 14, 30)]])
+    check(good.slotsFit(ny), "Thursday 9:30 and Friday 2:30 fit the words")
+    check(!card(["wrote": said, "slots": [at(12, 13, 25), at(13, 10, 0)]]).slotsFit(ny), "a Wednesday they never named doesn't")
+    check(!card(["wrote": said, "slots": [at(13, 13, 25)]]).slotsFit(ny), "Thursday afternoon isn't Thursday morning")
+    check(!card(["wrote": said, "slots": [at(14, 13, 0)]]).slotsFit(ny), "Friday at 1 isn't after 2")
+    same(card(["wrote": said, "slots": [at(12, 13, 25), at(13, 10, 0)]]).days(now: .distantPast, ny).count, 0, "one wrong time and none are offered")
+    check(card(["wrote": "Grab any time on my calendar.", "slots": [at(14, 13, 25)]]).slotsFit(ny), "words that name nothing fit anything")
+    check(card(["wrote": "Mon or Tues before 11am works", "slots": [at(10, 10, 0), at(11, 9, 0)]]).slotsFit(ny), "short day names, and before 11am")
+    check(!card(["wrote": "Mon or Tues before 11am works", "slots": [at(11, 11, 30)]]).slotsFit(ny), "11:30 isn't before 11")
     check(Tap.slot(c, at: t0, text: "a")[0].replaces == Tap.slot(c, at: later, text: "b")[0].replaces, "a new pick replaces the last")
 
     do { // On the way: the pick lands, then the yes is checked against what the Mac now has.
