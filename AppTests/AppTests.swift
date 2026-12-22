@@ -19,6 +19,10 @@ class Driver: XCTestCase {
     func settle() { Thread.sleep(forTimeInterval: 0.7) }
     func tab(_ name: String) -> XCUIElement { app.buttons["tab-" + name] }
     func any(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    /// The tray's close key, once the tray is up. A slow runner may still be sliding it in.
+    func closeTray(file: StaticString = #filePath, line: UInt = #line) {
+        let x = any("close"); XCTAssert(x.waitForExistence(timeout: 8), "a tray is open", file: file, line: line); x.tap()
+    }
     func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
 
     /// Scrolls until it is on screen and clear of the strip and the tabs.
@@ -102,7 +106,7 @@ final class Screens: Driver {
         reach(app.buttons["Change"].firstMatch).tap(); XCTAssert(any("edit").waitForExistence(timeout: 5)); shot("tray-change")
         app.buttons["Cancel"].tap(); gone(any("edit"), "cancel closes it")
         reach(any("resume-maplewhim")).tap(); settle(); shot("resume-open")
-        reach(any("read-resume")).tap(); XCTAssert(any("close").waitForExistence(timeout: 5)); shot("tray-resume"); any("close").tap(); gone(any("close"), "close closes it")
+        reach(any("read-resume")).tap(); XCTAssert(any("close").waitForExistence(timeout: 5)); shot("tray-resume"); closeTray(); gone(any("close"), "close closes it")
         reach(app.buttons["Change the resume"]).tap(); XCTAssert(any("say").waitForExistence(timeout: 5)); shot("tray-ask")
     }
     func testFirstRun() {
@@ -196,16 +200,16 @@ final class Prep: Driver {
         XCTAssert(text("When a school is about to renew").waitForExistence(timeout: 10), "the second tap swaps in a spare")
         any("edit").tap(); XCTAssert(any("words").waitForExistence(timeout: 3)); shot("prep-edit")
         any("save").tap(); settle()
-        any("close").tap(); settle()
+        closeTray(); settle()
         reach(any("prep-say-0")).tap(); XCTAssert(text("Open with").waitForExistence(timeout: 5)); shot("prep-card-say")
         any("claude").tap(); XCTAssert(text("Shorter").waitForExistence(timeout: 5)); app.buttons["Shorter"].tap()
         XCTAssert(any("use").waitForExistence(timeout: 15), "Claude's shorter line can be kept"); shot("prep-talk")
         any("use").tap(); XCTAssert(text("Your words").waitForExistence(timeout: 10), "kept as his words"); shot("prep-own-words")
-        any("close").tap(); settle()
+        closeTray(); settle()
         reach(any("prep-ask-more")).tap(); XCTAssert(text("Ask Marcus").waitForExistence(timeout: 5)); shot("prep-list")
-        any("close").tap(); settle()
+        closeTray(); settle()
         reach(any("prep-know")).tap(); XCTAssert(text("things for this one").waitForExistence(timeout: 5)); shot("prep-know")
-        any("close").tap(); settle()
+        closeTray(); settle()
         let deck = text("Opens the story"); if !deck.exists { reach(any("prep-know"), up: true) }
         reach(any("story-twice")).tap()
         XCTAssert(text("What it proves here").waitForExistence(timeout: 5)); shot("prep-story")
@@ -215,7 +219,7 @@ final class Prep: Driver {
         open("day"); tab("Pipeline").tap(); company("tidewhistle")
         reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5))
         any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap(); settle()
-        any("close").tap(); settle(); any("back").tap(); settle(); tab("Today").tap()
+        closeTray(); settle(); any("back").tap(); settle(); tab("Today").tap()
         let asks = text("Claude noticed").waitForExistence(timeout: 20); shot("today-claude-noticed"); XCTAssert(asks, "Claude asks first")
         any("keep").tap(); gone(text("Claude noticed"), "answered, it goes")
         any("settings").tap(); XCTAssert(text("Pings and quiet hours").waitForExistence(timeout: 5)); pages("settings", 3)
@@ -243,7 +247,7 @@ final class FourMore: Driver {
     func testFourMore() {
         open("soon"); XCTAssert(text("Due soon").exists); shot("due-soon-top")
         reach(any("due-d0000004")).tap(); XCTAssert(text("Works for").waitForExistence(timeout: 5), "a code says how long it works"); shot("due-code")
-        any("close").tap(); settle()
+        closeTray(); settle()
         reach(any("due-d0000001")).tap(); XCTAssert(text("Due ").waitForExistence(timeout: 5)); shot("due-take-home")
         any("due-done").tap(); gone(any("due-d0000001"), "Done takes it away")
         reach(text("Reposted")); shot("job-reposted")
