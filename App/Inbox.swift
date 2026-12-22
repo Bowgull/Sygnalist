@@ -44,6 +44,7 @@ struct SkyBand: View {
                 .overlay(LinearGradient(stops: [.init(color: Look.night.opacity(0.05), location: 0), .init(color: Look.night.opacity(0.15), location: 0.4), .init(color: Look.night, location: 0.97)],
                                         startPoint: .top, endPoint: .bottom))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22)], startPoint: .top, endPoint: .bottom))
         }
         .frame(height: 300).padding(.horizontal, -4).padding(.top, -8).padding(.bottom, -250)
         .allowsHitTesting(false).accessibilityHidden(true)
@@ -255,8 +256,13 @@ enum Tock {
     private static let engine = AVAudioEngine(), player = AVAudioPlayerNode()
     private static var ready = false
     static var on: Bool { UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true }
+    /// Audio starts slowly (seconds on a cold simulator), so it never runs on the main thread.
+    private static let queue = DispatchQueue(label: "tock", qos: .userInitiated)
     static func play() {
         guard on else { return }
+        queue.async { sound() }
+    }
+    private static func sound() {
         do {
             if !ready {
                 try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
