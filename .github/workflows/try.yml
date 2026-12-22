@@ -5,15 +5,13 @@ on:
     branches: [try, lock-screen]
 permissions:
   contents: read
-concurrency: { group: try-${{ github.ref_name }}, cancel-in-progress: true }
+concurrency: { group: try, cancel-in-progress: true }
 
 jobs:
   try:
-    # Both queues: GitHub sometimes has no free Mac in one of them. The lock-screen branch uses Intel only (Apple ones were full).
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: ${{ fromJSON(github.ref_name == 'lock-screen' && '["macos-26-intel"]' || '["macos-26","macos-26-intel"]') }}
+    # Both queues normally: GitHub sometimes has no free Mac in one of them.
+    # On this branch Intel only, the Apple ones are full (2026-12-22). Put macos-26 back before this goes to main.
+    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
