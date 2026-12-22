@@ -231,7 +231,7 @@ final class Prep: Driver {
     func testLearned() {
         open("day"); tab("Pipeline").tap(); company("tidewhistle")
         reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5))
-        any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap(); settle()
+        settle(); any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap(); settle()
         closeTray(); settle(); any("back").tap(); settle(); tab("Today").tap()
         let asks = text("Claude noticed").waitForExistence(timeout: 20); shot("today-claude-noticed"); XCTAssert(asks, "Claude asks first")
         any("keep").tap(); gone(text("Claude noticed"), "answered, it goes")
@@ -279,7 +279,7 @@ final class NoDeadEnds: Driver {
     func testStuck() {
         open("today")
         reach(any("row-prep000001")).tap(); XCTAssert(any("why").waitForExistence(timeout: 5), "a tap opens why, it doesn't rerun"); shot("stuck-making")
-        XCTAssert(any("try-again").exists, "the Mac said another go can work"); any("take-out").tap()
+        XCTAssert(any("try-again").exists, "the Mac said another go can work"); settle(); any("take-out").tap()
         XCTAssert(text("Tap again").waitForExistence(timeout: 2), "the first tap only arms it"); shot("stuck-take-out-armed")
         any("take-out").tap(); gone(any("why"), "two taps take it out")
         reach(row("plumtrail")).tap(); settle(); reach(any("take-out")); shot("stuck-resume")
