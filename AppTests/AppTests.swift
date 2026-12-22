@@ -93,8 +93,8 @@ final class Screens: Driver {
     }
     func testClear() { open("clear"); XCTAssert(any("calm").exists); XCTAssertFalse(any("top-line").exists, "nothing pressing, no line"); shot("today-clear") }
     func testPipeline() {
-        open("today")       // above the rows: a swipe on a row is Later or Take out, never the other tab
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.22)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.22))); settle()
+        open("today")       // on the open forest above the rows (a swipe on a row is Later or Take out), clear of the test alert's note
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.29)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.29)), withVelocity: .fast, thenHoldForDuration: 0); settle()
         XCTAssert(tab("Pipeline").isSelected, "a swipe goes between the two")
         pages("pipeline", 4)
         reach(any("quiet")).tap(); shot("pipeline-quiet-open")
@@ -166,7 +166,10 @@ final class Taps: Driver {
     func testLine() {
         open("today"); reach(any("line")).tap(); reach(any("line-row-2")); shot("line-open")
         any("line-row-2").tap(); let up = any("line-do-next"); reach(up).doubleTap(); XCTAssert(up.exists, "a double tap doesn't run it"); XCTAssertEqual(up.label, "Tap again"); shot("line-armed")
-        Thread.sleep(forTimeInterval: 1); up.tap(); gone(up, "the second tap does"); XCTAssert(any("line-row-1").label.contains("Ottoline"), "it moved up")
+        // a key stays armed for five seconds and the picture alone can take that long on a slow runner,
+        // so it lets go, says so, and gets a fresh pair of taps a second apart
+        wait(for: [expectation(for: NSPredicate(format: "label == %@", "Do next"), evaluatedWith: up)], timeout: 10)
+        up.tap(); Thread.sleep(forTimeInterval: 1); up.tap(); gone(up, "the second tap does"); XCTAssert(any("line-row-1").label.contains("Ottoline"), "it moved up")
         let stop = any("line-stop-this-one"); reach(stop, up: true).tap(); XCTAssertEqual(stop.label, "Tap again to stop"); Thread.sleep(forTimeInterval: 6); XCTAssertEqual(stop.label, "Stop this one", "it lets go by itself")
         any("line-pause").tap(); XCTAssert(text("Pausing after this one").waitForExistence(timeout: 5)); shot("line-paused")
     }
@@ -254,7 +257,7 @@ final class Prep: Driver {
         slot.tap(); if !text("works for me").waitForExistence(timeout: 3) { reach(slot).tap() }
         XCTAssert(text("works for me").waitForExistence(timeout: 3), "the yes he reads"); shot("time-picked")
         reach(any("approve")).tap(); XCTAssert(text("Sending").waitForExistence(timeout: 3), "the ten seconds to take it back"); shot("time-sending")
-        let link = any("row-otterby"); if link.exists { reach(link).tap(); settle() }
+        let link = any("row-otterby"); if link.exists, !any("open-link").exists { reach(link).tap(); settle() }   // already open: a tap would fold it
         reach(any("open-link")); shot("time-booking-page")
     }
 }
@@ -305,11 +308,12 @@ final class TodayV3: Driver {
         for k in ["talk", "add", "apply", "stop"] { XCTAssert(reach(any("lane-" + k)).exists, "the \(k) lane") }
         reach(any("lane-talk"), up: true); shot("v3-lanes")
         let r = reach(any("row-sagelantern")); r.swipeRight(velocity: .slow)
-        XCTAssert(text("Back tomorrow at 7").waitForExistence(timeout: 3), "a swipe right is Later"); XCTAssert(tab("Today").isSelected, "and never switches tabs"); shot("v3-later")
-        any("undo").tap(); XCTAssert(any("row-sagelantern").waitForExistence(timeout: 5), "Undo brings it back")
+        // Undo only lasts ten seconds and a slow runner spends most of that on queries, so it's pressed right after the picture
+        XCTAssert(text("Back tomorrow at 7").waitForExistence(timeout: 3), "a swipe right is Later"); shot("v3-later")
+        any("undo").tap(); XCTAssert(tab("Today").isSelected, "and never switches tabs"); XCTAssert(any("row-sagelantern").waitForExistence(timeout: 5), "Undo brings it back")
         reach(any("row-sagelantern")).swipeLeft(velocity: .slow)
-        XCTAssert(text("Off your list").waitForExistence(timeout: 3), "a swipe left is Take out"); XCTAssert(tab("Today").isSelected, "still Today"); shot("v3-take-out")
-        any("undo").tap(); settle()
+        XCTAssert(text("Off your list").waitForExistence(timeout: 3), "a swipe left is Take out"); shot("v3-take-out")
+        any("undo").tap(); XCTAssert(tab("Today").isSelected, "still Today"); settle()
         let lane = reach(any("lane-apply")); lane.tap(); settle(); XCTAssertFalse(any("need-a-look").exists, "a lane folds from its heading"); shot("v3-folded")
         app.terminate(); open("today"); reach(any("lane-apply")); XCTAssertFalse(any("need-a-look").exists, "and stays folded after a relaunch")
         any("lane-apply").tap(); settle(); XCTAssert(reach(any("need-a-look")).exists, "open again")
