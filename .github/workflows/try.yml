@@ -12,7 +12,7 @@ jobs:
     # Both queues: GitHub sometimes has no free Mac in one of them.
     strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-26-intel] } }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.mac == 'macos-26-intel' && 120 || 60 }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }

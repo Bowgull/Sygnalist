@@ -25,7 +25,7 @@ jobs:
 
   screens:
     runs-on: ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.mac == 'macos-26-intel' && 120 || 60 }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
