@@ -11,5 +11,8 @@ with tempfile.TemporaryDirectory() as raw:
             name = re.sub(r"_\d+_[0-9A-F-]{36}(?=\.)", "", a["suggestedHumanReadableName"])
             if name.endswith(".png"):
                 (pathlib.Path(raw) / a["exportedFileName"]).rename(out / re.sub(r"[^\w.-]", "-", name)); n += 1
+            elif name.startswith("App UI hierarchy"):   # what the screen held when a test failed
+                t = re.sub(r"\W", "", test.get("testIdentifier", "test").split("/")[-1])
+                (pathlib.Path(raw) / a["exportedFileName"]).rename(out / ("fail-" + t + ".txt"))
 print(n, "pictures")
 sys.exit(0 if n else 1)

@@ -216,7 +216,7 @@ final class Prep: Driver {
         reach(any("prep-ask-0")).tap(); XCTAssert(text("1 of 12").waitForExistence(timeout: 5))
         any("pass").tap(); XCTAssert(text("Tap again to pass").waitForExistence(timeout: 3), "armed"); any("pass").tap(); settle()
         any("close").tap(); settle(); any("back").tap(); settle(); tab("Today").tap()
-        XCTAssert(text("Claude noticed").waitForExistence(timeout: 20), "Claude asks first"); shot("today-claude-noticed")
+        let asks = text("Claude noticed").waitForExistence(timeout: 20); shot("today-claude-noticed"); XCTAssert(asks, "Claude asks first")
         any("keep").tap(); gone(text("Claude noticed"), "answered, it goes")
         any("settings").tap(); XCTAssert(text("Pings and quiet hours").waitForExistence(timeout: 5)); pages("settings", 3)
         reach(text("Fewer questions about the team")); shot("settings-learned")
