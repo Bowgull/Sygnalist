@@ -280,6 +280,12 @@ final class LockScreen: Driver {
         XCTAssert(any("lockwall").waitForExistence(timeout: 20)); XCTAssert(text("14 days").exists, "far off, days")
         XCTAssert(text("Interview today").exists, "on the day"); shot("lock-faces")
     }
+    /// Every Home Screen face, drawn in the app from the widget's own views, so there are pictures even when the
+    /// Home Screen test loses the phone.
+    func testWall() {
+        open(nil, ["-fixture", "today", "-widget", "YES"])
+        XCTAssert(any("clearwall").waitForExistence(timeout: 20)); pages("wall", 7)
+    }
     /// The real card: a running scan starts it, the Dynamic Island and the Lock Screen show it, a done scan turns it green.
     func testScanLive() {
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
