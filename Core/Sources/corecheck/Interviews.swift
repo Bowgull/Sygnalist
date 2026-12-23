@@ -72,3 +72,31 @@ func laterCheck() {
     same(good.logo(of: iv.company, at: good.at), good.today(now: good.at).interviewLogo, "the same logo as the app's pinned interview")
     same(good.logo(of: "Nobody Here", at: good.at), nil, "none for a company it doesn't know")
 }
+
+/// How often the widget asks the Mac, and when the app tells it to redraw.
+func refreshCheck() {
+    var ny = Calendar(identifier: .gregorian); ny.timeZone = TimeZone(identifier: "America/New_York")!
+    let s = state(fixture("today"))!, iv = s.next!.at
+    func at(_ day: Date, _ h: Int, _ m: Int = 0) -> Date { ny.date(bySettingHour: h, minute: m, second: 0, of: day)! }
+    let before = ny.date(byAdding: .day, value: -3, to: iv)!
+    same(Refresh.wait(nil, now: before, ny), Refresh.normal, "nothing heard yet: the normal wait")
+    same(Refresh.wait(s, now: at(before, 14), ny), 20 * 60, "a plain day: 20 min")
+    same(Refresh.wait(s, now: at(before, 22, 59), ny), 20 * 60, "22:59 is still day")
+    same(Refresh.wait(s, now: at(before, 23), ny), 30 * 60, "23:00 is night: 30 min")
+    same(Refresh.wait(s, now: at(before, 3), ny), 30 * 60, "the middle of the night")
+    same(Refresh.wait(s, now: at(before, 6, 59), ny), 30 * 60, "06:59 is still night")
+    same(Refresh.wait(s, now: at(before, 7), ny), 20 * 60, "07:00 is day again")
+    let scanning = state(edited("today") { o in o["scan"] = ["status": "scanning"] })!
+    same(Refresh.wait(scanning, now: at(before, 14), ny), 5 * 60, "a scan running: 5 min")
+    same(Refresh.wait(scanning, now: at(before, 2), ny), 5 * 60, "even at night")
+    same(Refresh.wait(s, now: at(iv, 8), ny), 5 * 60, "the interview's day: 5 min")
+    same(Refresh.wait(s, now: at(iv, 2), ny), 30 * 60, "but its night stays quiet")
+    same(Refresh.wait(s, now: iv + 3599, ny), 5 * 60, "until an hour after it starts")
+    same(Refresh.wait(s, now: iv + 3600, ny), 20 * 60, "then back to normal")
+    let laterDay = ny.date(byAdding: .day, value: 2, to: iv)!
+    let two = state(edited("today") { o in o["later"] = [["company": "Northwind", "at": laterDay.timeIntervalSince1970 * 1000]] })!
+    same(Refresh.wait(two, now: at(laterDay, 9), ny), 5 * 60, "a later interview's day too")
+    check(s.sameNews(as: state(edited("today") { o in o["at"] = (o["at"] as! Double) + 60_000 })), "only the answer's time moved: same news")
+    check(!s.sameNews(as: scanning), "a scan started: news")
+    check(!s.sameNews(as: nil), "nothing before: news")
+}
