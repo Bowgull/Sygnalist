@@ -7,36 +7,14 @@ permissions:
   contents: read
 concurrency: { group: try, cancel-in-progress: true }
 
-# Apple chip first, it's about 2.7 times faster. GitHub sometimes has no free Apple Mac for a long time,
-# so a tiny Linux job watches: if the Apple job still hasn't started after 10 minutes, the same steps
-# also run on Intel. Whichever finishes gives the build. If the Apple one starts later it runs too.
+# Both Macs start at once: the Apple chip is about 2.7 times faster, but GitHub often has no free Apple Mac,
+# so Intel runs from the start too instead of waiting. Whichever passes gives the build.
 jobs:
   arm:
     name: arm
     uses: ./.github/workflows/try-steps.yml
     with: { mac: macos-26 }
-  wait:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions: { actions: read }
-    outputs:
-      intel: ${{ steps.look.outputs.intel }}
-    steps:
-      - id: look
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN: ${{ github.run_id }}
-        run: |
-          for i in $(seq 1 20); do
-            started=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" -q '[.jobs[] | select(.name | startswith("arm")) | select(.status == "in_progress" or .status == "completed")] | length' || echo 0)
-            if [ "${started:-0}" -gt 0 ]; then echo "intel=no" >> "$GITHUB_OUTPUT"; echo "the Apple Mac started"; exit 0; fi
-            sleep 30
-          done
-          echo "intel=yes" >> "$GITHUB_OUTPUT"; echo "no Apple Mac after 10 minutes, Intel takes it"
   intel:
     name: intel
-    needs: wait
-    if: ${{ needs.wait.outputs.intel == 'yes' }}
     uses: ./.github/workflows/try-steps.yml
     with: { mac: macos-26-intel }
