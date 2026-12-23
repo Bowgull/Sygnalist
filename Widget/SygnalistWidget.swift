@@ -18,6 +18,23 @@ struct Asker: TimelineProvider {
             try? JSONEncoder().encode(newValue).write(to: keyFile, options: .atomic)
         }
     }
+    /// Which page each size is on, and small's side.
+    static let pagerFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("pages.json")
+    static var pager: Pager {
+        get { (try? Data(contentsOf: pagerFile)).flatMap { try? JSONDecoder().decode(Pager.self, from: $0) } ?? Pager() }
+        set {
+            try? FileManager.default.createDirectory(at: pagerFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? JSONEncoder().encode(newValue).write(to: pagerFile, options: .atomic)
+        }
+    }
+    static func size(_ family: WidgetFamily) -> String? {
+        switch family {
+        case .systemSmall: return "small"
+        case .systemMedium: return "medium"
+        case .systemLarge: return "large"
+        default: return nil
+        }
+    }
     static let shelf = Shelf(file: files.appendingPathComponent("state.json"))
     /// Not oftener than iOS allows: about 40 to 70 times a day.
     private static let every: TimeInterval = 20 * 60
@@ -38,10 +55,10 @@ struct Asker: TimelineProvider {
     struct Entry: TimelineEntry { var glance: Glance; var date: Date { glance.at } }
 
     func placeholder(in context: Context) -> Entry { Entry(glance: Glance(at: Date(), reached: true)) }
-    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { Task { completion(Entry(glance: await ask())) } }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { Task { completion(Entry(glance: await ask(context.family, context.displaySize))) } }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         Task {
-            let g = await ask()
+            let g = await ask(context.family, context.displaySize)
             Asker.note("timeline " + (g.state == nil ? "empty" : "ok") + " mem " + Asker.megabytes())
             // The same answer again and again, so "5 min ago" stays true without asking.
             // And once more when the Scan key turns back by itself.
@@ -51,7 +68,8 @@ struct Asker: TimelineProvider {
         }
     }
 
-    func ask() async -> Glance {
+    /// - Parameters: family and display: the size asking, so only the page it shows has its pictures fetched.
+    func ask(_ family: WidgetFamily? = nil, _ display: CGSize = .zero) async -> Glance {
         var g = Glance(at: Date())
         g.key = Asker.key
         guard let mac = Asker.mac else { g.hasAddress = false; return g }
@@ -65,8 +83,19 @@ struct Asker: TimelineProvider {
             Asker.note("read ok")
         } catch { g.reached = false; g.state = Asker.shelf.read(); Asker.note("failed " + String(describing: error).prefix(60)) }
         g.heard = g.state?.at
-        g.state = g.state?.applying(await Asker.box.waiting, now: g.at)
-        for name in Set((g.state?.today(now: g.at).feed(now: g.at, acting: true) ?? []).prefix(6).compactMap(\.logo)) { g.logos[name] = await logo(name, mac) }
+        g.taps = await Asker.box.waiting
+        g.seen = g.state
+        g.state = g.state?.applying(g.taps, now: g.at)
+        guard let size = family.flatMap(Asker.size), let shown = g.glimpse else { return g }
+        // A new list goes back to the first page. A page or a flip tap brings the same list, so it stays.
+        var pager = Asker.pager
+        pager.settle(size, sig: shown.sig)
+        Asker.pager = pager
+        if display.width > 0, display.height > 0 { g.size = display }
+        g.new = pager.new[size] ?? false
+        g.page = pager.page[size] ?? 0
+        // About 12 small pictures at most: the widget has about 30 MB.
+        for name in Glimpse.few(g.pictures(size)) { g.logos[name] = await logo(name, mac) }
         return g
     }
     static func send(to mac: Mac) async {
@@ -114,6 +143,45 @@ struct Act: AppIntent {
     }
 }
 
+/// The page key: the next page for that size, and back round after the last. It reaches nothing.
+struct PagePress: AppIntent {
+    static let title: LocalizedStringResource = "Next page"
+    static let isDiscoverable = false
+    @Parameter(title: "Size") var size: String
+    @Parameter(title: "Pages") var of: Int
+    init() {}
+    init(_ size: String, of: Int) { self.size = size; self.of = of }
+    func perform() async throws -> some IntentResult {
+        var p = Asker.pager
+        p.turn(size, of: of)
+        Asker.pager = p
+        return .result()
+    }
+}
+
+/// Small's flip key: Needs you or New jobs.
+struct FlipPress: AppIntent {
+    static let title: LocalizedStringResource = "Needs or New"
+    static let isDiscoverable = false
+    @Parameter(title: "Size") var size: String
+    init() {}
+    init(_ size: String) { self.size = size }
+    func perform() async throws -> some IntentResult {
+        var p = Asker.pager
+        p.flip(size)
+        Asker.pager = p
+        return .result()
+    }
+}
+
+/// The real keys, for one size.
+func keys(_ g: Glance, _ size: String) -> Keys {
+    Keys(scan: { AnyView(scanKey(g, $0)) },
+         act: { act, face in AnyView(Button(intent: Act(act.tap)) { face }.buttonStyle(.plain).accessibilityLabel(face.label)) },
+         page: { of, face in AnyView(Button(intent: PagePress(size, of: of)) { face }.buttonStyle(.plain)) },
+         flip: { face in AnyView(Button(intent: FlipPress(size)) { face }.buttonStyle(.plain)) })
+}
+
 func scanKey(_ g: Glance, _ height: CGFloat) -> some View {
     let face = ScanKeyFace(glance: g, height: height)
     return Button(intent: ScanPress()) { face }.buttonStyle(.plain).accessibilityLabel(face.label)
@@ -123,9 +191,7 @@ struct Large: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "large", provider: Asker()) { e in
             let _ = Asker.note("large drew " + (e.glance.state == nil ? "empty" : "rows") + " mem " + Asker.megabytes())
-            LargeFace(glance: e.glance) { scanKey(e.glance, 44) } key: { act in
-                Button(intent: Act(act.tap)) { ActFace(act: act) }.buttonStyle(.plain).accessibilityLabel(act.tap.title)
-            }
+            LargeFace(glance: e.glance, keys: keys(e.glance, "large"))
             .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night, tall: true) }
         }
         .configurationDisplayName("Sygnalist").description("What needs you, with keys.")
@@ -137,11 +203,23 @@ struct Medium: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "medium", provider: Asker()) { e in
             let _ = Asker.note("medium drew " + (e.glance.state == nil ? "empty" : "rows"))
-            MediumFace(glance: e.glance) { scanKey(e.glance, 40) }
+            MediumFace(glance: e.glance, keys: keys(e.glance, "medium"))
                 .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night) }
         }
         .configurationDisplayName("Sygnalist").description("What needs you.")
         .supportedFamilies([.systemMedium]).contentMarginsDisabled()
+    }
+}
+
+struct Small: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "small", provider: Asker()) { e in
+            let _ = Asker.note("small drew " + (e.glance.state == nil ? "empty" : "rows"))
+            SmallFace(glance: e.glance, keys: keys(e.glance, "small"))
+                .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night, square: true) }
+        }
+        .configurationDisplayName("Sygnalist").description("What needs you, one at a time.")
+        .supportedFamilies([.systemSmall]).contentMarginsDisabled()
     }
 }
 
@@ -178,5 +256,6 @@ struct Lock: Widget {
         Lock()
         ScanLive()
         Large()
+        Small()             // last, so medium stays the first page of the gallery
     }
 }

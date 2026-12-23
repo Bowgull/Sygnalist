@@ -6,18 +6,27 @@ import SygnalistCore
 struct WidgetWall: View {
     @EnvironmentObject private var store: Store
     var body: some View {
+        ScrollView { wallBody }
+    }
+    private var wallBody: some View {
         VStack(spacing: 20) {
             if UserDefaults.standard.bool(forKey: "lockwall"), let s = store.shown { LockWall(state: s) } else if let s = store.shown {
                 face(Glance(at: s.at + 240, state: s, heard: s.at))
-                LargeFace(glance: Glance(at: s.at + 240, state: s, heard: s.at)) { ScanKeyFace(glance: Glance(at: s.at + 240, state: s, heard: s.at), height: 44) } key: { ActFace(act: $0) }
+                let big = Glance(at: s.at + 240, state: s, heard: s.at, size: CGSize(width: 364, height: 382))
+                LargeFace(glance: big, keys: wall(big))
                     .background(WideForest(time: s.timeOfDay, tall: true)).frame(width: 364, height: 382).clipShape(RoundedRectangle(cornerRadius: 24))
                 face(Glance(at: s.at + 7500, state: s, heard: s.at, reached: false))
+                let small = Glance(at: s.at + 240, state: s, heard: s.at, size: CGSize(width: 170, height: 170))
+                SmallFace(glance: small, keys: wall(small))
+                    .background(WideForest(time: s.timeOfDay, square: true)).frame(width: 170, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("wall")
     }
+    /// Faces only: the wall has no widget to press them in.
+    private func wall(_ g: Glance) -> Keys { Keys(scan: { AnyView(ScanKeyFace(glance: g, height: $0)) }) }
     private func face(_ g: Glance) -> some View {
-        MediumFace(glance: g) { ScanKeyFace(glance: g, height: 40) }.background(WideForest(time: g.state?.timeOfDay ?? .night)).frame(width: 364, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
+        MediumFace(glance: g, keys: wall(g)).background(WideForest(time: g.state?.timeOfDay ?? .night)).frame(width: 364, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
     }
 }
 
