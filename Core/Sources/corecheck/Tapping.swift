@@ -248,8 +248,8 @@ func theLine() async {
     for good in ["mac.example", " https://mac.example ", "https://mac.example/jobs/", "HTTPS://mac.example/jobs"] {
         same(Mac(address: good)?.address.path, "/jobs", "an address: \(good)")
     }
-    same([Mac.picturePath("/jobs/logo/abc1.png?v=3"), Mac.picturePath("/jobs/file/ab-1.pdf")], ["logo/abc1.png", "file/ab-1.png"], "pictures it may fetch")
-    for bad in ["https://elsewhere.example/a.png", "/jobs/logo/../state", "/jobs/state", "/jobs/logo/A.png/x", "/jobs/file/a b.pdf", "//x/jobs/logo/a.png", "/jobs/logo/a.png\n"] {
+    same([Mac.picturePath("/jobs/logo/abc1.png?v=3"), Mac.picturePath("/jobs/file/ab-1.pdf"), Mac.picturePath("/jobs/art/trail.png?v=1")], ["logo/abc1.png", "file/ab-1.png", "art/trail.png"], "pictures it may fetch")
+    for bad in ["https://elsewhere.example/a.png", "/jobs/art/other.png", "/jobs/art/trail.png/x", "/jobs/logo/../state", "/jobs/state", "/jobs/logo/A.png/x", "/jobs/file/a b.pdf", "//x/jobs/logo/a.png", "/jobs/logo/a.png\n"] {
         check(Mac.picturePath(bad) == nil, "and nothing else: \(bad)")
     }
     let mac = PretendMac(Data("<html>".utf8))

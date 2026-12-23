@@ -103,11 +103,13 @@ public struct Mac: Sendable {
         return data
     }
 
-    /// "/jobs/logo/abc.png?v=1" -> "logo/abc.png", "/jobs/file/x.pdf" -> "file/x.png" (its first page). Nil for anything else.
+    /// "/jobs/logo/abc.png?v=1" -> "logo/abc.png", "/jobs/file/x.pdf" -> "file/x.png" (its first page),
+    /// and the widget's one picture of the boards. Nil for anything else.
     public static func picturePath(_ named: String?) -> String? {
         guard let named else { return nil }
         let bare = named.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0]
         if bare.range(of: #"^/jobs/logo/[a-z0-9]{1,40}\.png\z"#, options: .regularExpression) != nil { return String(bare.dropFirst(6)) }
+        if bare == "/jobs/art/trail.png" { return "art/trail.png" }
         if bare.range(of: #"^/jobs/file/[A-Za-z0-9_-]{1,40}\.pdf\z"#, options: .regularExpression) != nil { return String(bare.dropFirst(6).dropLast(3)) + "png" }
         return nil
     }
