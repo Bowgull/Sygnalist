@@ -19,6 +19,7 @@ struct WidgetWall: View {
                 let small = Glance(at: s.at + 240, state: s, heard: s.at, size: CGSize(width: 170, height: 170))
                 SmallFace(glance: small, keys: wall(small))
                     .background(WideForest(time: s.timeOfDay, square: true)).frame(width: 170, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
+                ClearWall(state: s)
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("wall")
@@ -27,6 +28,52 @@ struct WidgetWall: View {
     private func wall(_ g: Glance) -> Keys { Keys(scan: { AnyView(ScanKeyFace(glance: g, height: $0)) }) }
     private func face(_ g: Glance) -> some View {
         MediumFace(glance: g, keys: wall(g)).background(WideForest(time: g.state?.timeOfDay ?? .night)).frame(width: 364, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+/// The faces for when nothing waits (2026-12-23): the interview big on medium and on its day, the interview and its prep
+/// on large, the forest and the weather when there's nothing at all, and the soonest on top when there's more.
+struct ClearWall: View {
+    var state: MacState
+    var body: some View {
+        let quiet = ClearWall.quiet(state), at = state.at + 240
+        VStack(spacing: 20) {
+            if let iv = state.interview(now: at) {
+                medium(Glance(at: at, state: quiet, heard: state.at))
+                if let day = Calendar.current.date(bySettingHour: 9, minute: 48, second: 0, of: iv.at) { medium(Glance(at: day, state: quiet, heard: day)) }
+                large(Glance(at: at, state: quiet, heard: state.at, size: ClearWall.big))
+                large(Glance(at: at, state: ClearWall.booked(state, later: [ClearWall.another(iv)]), heard: state.at, size: ClearWall.big))
+            }
+            medium(Glance(at: at, state: ClearWall.booked(quiet, dropNext: true, later: []), heard: state.at))
+            large(Glance(at: at, state: ClearWall.booked(quiet, dropNext: true, later: []), heard: state.at, size: ClearWall.big))
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("clearwall")
+    }
+    static let big = CGSize(width: 364, height: 382)
+    /// The same answer with nothing waiting on him.
+    static func quiet(_ s: MacState) -> MacState {
+        var q = s
+        q.needs = []; q.fresh = []; q.preparing = []; q.line = nil; q.scan = Scan()
+        return q
+    }
+    static func booked(_ s: MacState, dropNext: Bool = false, later: [Interview]) -> MacState {
+        var b = s
+        if dropNext { b.next = nil }
+        b.later = later
+        return b
+    }
+    /// A made-up second interview, two days after the first.
+    static func another(_ iv: Interview) -> Interview {
+        var n = iv
+        n.company = "Northwind"; n.at = iv.at + 2 * 86400; n.who = "Sam"; n.stories = []; n.ask = []; n.about = nil
+        return n
+    }
+    private func keys(_ g: Glance) -> Keys { Keys(scan: { AnyView(ScanKeyFace(glance: g, height: $0)) }) }
+    private func medium(_ g: Glance) -> some View {
+        MediumFace(glance: g, keys: keys(g)).background(WideForest(time: g.state?.timeOfDay ?? .night)).frame(width: 364, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+    private func large(_ g: Glance) -> some View {
+        LargeFace(glance: g, keys: keys(g)).background(WideForest(time: g.state?.timeOfDay ?? .night, tall: true)).frame(width: 364, height: 382).clipShape(RoundedRectangle(cornerRadius: 24))
     }
 }
 

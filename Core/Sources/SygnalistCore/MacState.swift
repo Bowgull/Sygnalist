@@ -5,6 +5,8 @@ public struct MacState: Decodable, Equatable, Sendable {
     public var at: Date
     public var scan: Scan
     public var next: Interview?
+    /// The interviews after `next`, soonest first, at most 5. Missing is none.
+    public var later: [Interview]
     public var needs: [Card]
     public var fresh: [Job]
     public var pipeline: Pipeline
@@ -31,7 +33,7 @@ public struct MacState: Decodable, Equatable, Sendable {
     public var chrome: ChromeGate
 
     enum Key: String, CodingKey {
-        case at, scan, next, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks, due, chrome
+        case at, scan, next, later, needs, fresh, pipeline, preparing, talks, linkedin, queueWait, settings, done, weather, tod, mailAt, folk, mail, agencies, line, marks, due, chrome
     }
     private struct LinkedIn: Decodable { var note: String?; var wait: String? }
 
@@ -48,6 +50,8 @@ public struct MacState: Decodable, Equatable, Sendable {
         scan = c.soft(Scan.self, .scan) ?? Scan()
         chrome = c.soft(ChromeGate.self, .chrome) ?? ChromeGate()
         next = c.soft(Interview.self, .next)
+        // One without a time drops out, as `next` does.
+        later = Array((c.list(.later) as [Interview]).sorted { $0.at < $1.at }.prefix(5))
         preparing = c.list(.preparing)
         talks = c.map(Lossy<TalkRow>.self, .talks).mapValues(\.rows)
         let li = c.soft(LinkedIn.self, .linkedin)
@@ -80,6 +84,18 @@ public struct Weather: Codable, Equatable, Sendable {
     public var kind: String?
     public var tempC: Double?
     public init(kind: String? = nil, tempC: Double? = nil) { self.kind = kind; self.tempC = tempC }
+    /// The sky in a word, for each sky the widget draws. No kind is drawn as cloud, so it says Cloudy.
+    public var word: String? {
+        switch kind ?? "cloud" {
+        case "clear": return "Clear"
+        case "cloud": return "Cloudy"
+        case "fog": return "Fog"
+        case "rain": return "Rain"
+        case "snow": return "Snow"
+        case "storm": return "Storm"
+        default: return nil
+        }
+    }
 }
 
 /// The Chrome gate: the Mac lost Chrome (or its extension) and holds the work that needs it until it's back.

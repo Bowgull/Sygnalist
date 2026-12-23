@@ -111,6 +111,7 @@ enum Tray: Identifiable, Equatable {
             heard = turn
             if !frozen { try? shelf.keep(data) }
             if let raw { land(state.landed(since: raw)) }
+            let news = !state.sameNews(as: raw)
             raw = state
             settled.removeAll { $0.at < began }
             #if os(iOS) && !TESTBUILD
@@ -119,6 +120,8 @@ enum Tray: Identifiable, Equatable {
             offline = false
             Buzz.on = state.settings["Tap buzz"] != "off"
             show()
+            // The widgets redraw live while the app is open, and that costs them nothing: only when the Mac said something new.
+            if news, !frozen { Finish.tellWidgets() }
             await loadLearned()
             if let key = path.last, !key.hasPrefix("~"), let s = shown, s.company(key, at: now) == nil, !s.agencies.contains(where: { $0.key == key }) { path.removeLast() }
         } catch is CancellationError {

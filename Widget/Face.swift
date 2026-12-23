@@ -22,20 +22,23 @@ struct Glance {
 }
 
 /// The top strip, as the Claude widget had it: the temperature, the interview plate only when one is booked, the Scan key.
+/// With the interview big under it, no plate; with the weather big, only the Scan key.
 struct GlanceTop<Scan: View>: View {
     var glance: Glance
     var height: CGFloat
     var scan: Scan
+    var plate = true
+    var weather = true
     var body: some View {
         HStack(spacing: 6) {
-            if let s = glance.state, let t = s.weather.tempC {
+            if weather, let s = glance.state, let t = s.weather.tempC {
                 HStack(spacing: 4) {
                     PixelArt(pixels: Art.sky(s.weather.kind ?? "cloud", dark: s.timeOfDay == .night || s.timeOfDay == .dusk), scale: 1.5)
                     Text("\(Int(t.rounded()))°").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(Look.cream).fixedSize()
                 }
                 .frame(width: 66, height: height).background(KeyFace(fill: Look.plate, lip: 2))
             }
-            if let iv = glance.state?.interview(now: glance.at) {
+            if plate, let iv = glance.state?.interview(now: glance.at) {
                 Link(destination: Place.company(Company.key(iv.company)).url) { InterviewPlate(iv: iv, now: glance.at).frame(maxWidth: .infinity).frame(height: height) }
             } else { Spacer(minLength: 0) }
             scan
@@ -115,21 +118,39 @@ struct MediumFace: View {
     var body: some View {
         let rh = floor(glance.size.height - 64 - 18 - 24 - 2), rows = glance.glimpse?.medium(scanning: glance.scanning) ?? []
         let at = glance.pager.at("medium", of: rows.count)
+        if glance.glimpse != nil, rows.isEmpty, let iv = glance.booked?.0 {
+            // Nothing waits: the interview fills it (2026-12-23).
+            VStack(spacing: 6) {
+                GlanceTop(glance: glance, height: 40, scan: keys.scan(40), plate: false)
+                BookedMedium(iv: iv, logo: glance.logo(iv), now: glance.at)
+            }
+            .padding(.top, 16).padding(.horizontal, 16).padding(.bottom, 18)
+            .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if rows.isEmpty {
+            // Nothing booked, nothing waiting (2026-12-23): the forest, the weather big at the bottom, only the Scan key.
+            VStack(spacing: 0) {
+                GlanceTop(glance: glance, height: 40, scan: keys.scan(40), plate: false, weather: false).padding(.top, 16).padding(.horizontal, 16)
+                Spacer(minLength: 0)
+                if let s = glance.state { BigWeather(weather: s.weather, time: s.timeOfDay, sky: 3, temp: 34).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 12) }
+            }
+            .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else {
         VStack(spacing: 0) {
             GlanceTop(glance: glance, height: 40, scan: keys.scan(40)).padding(.top, 16).padding(.horizontal, 16)
             VStack(spacing: 2) {
-                if let g = glance.glimpse, !rows.isEmpty {
+                if let g = glance.glimpse {
                     MediumRow(row: rows[at], g: g, h: rh, glance: glance)
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
                         if rows.count > 1 { keys.page(rows.count, PageKeyFace(at: at, of: rows.count)) }
                     }
                     .frame(height: 24, alignment: .top)
-                } else { EmptyRow(h: rh, icon: .check, words: "All clear") }
+                }
             }
             .padding(.top, 8).padding(.horizontal, 16).padding(.bottom, 18)
         }
         .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 }
 
@@ -155,22 +176,52 @@ struct LargeFace: View {
     var glance: Glance
     var keys: Keys
     var body: some View {
-        let g = glance.glimpse, pages = g.map { Glimpse.pages($0.large(scanning: glance.scanning), room: Double(glance.size.height) - 64 - 16) } ?? []
-        let at = glance.pager.at("large", of: pages.count), page = pages.isEmpty ? [] : pages[at], first = page.firstIndex { $0.isSection }
+        let look = glance.largeLook
         VStack(spacing: 0) {
-            GlanceTop(glance: glance, height: 44, scan: keys.scan(44)).padding(.top, 16).padding(.horizontal, 16)
-            VStack(alignment: .leading, spacing: Glimpse.gap) {
-                if let g {
-                    ForEach(page.indices, id: \.self) { i in
-                        LargeBlock(block: page[i], g: g, glance: glance, keys: keys,
-                                   more: i == first && pages.count > 1 ? keys.page(pages.count, PageKeyFace(at: at, of: pages.count)) : nil)
-                    }
+            switch look {
+            case .rows(let pages):
+                GlanceTop(glance: glance, height: 44, scan: keys.scan(44)).padding(.top, 16).padding(.horizontal, 16)
+                LargePage(glance: glance, keys: keys, pages: pages).padding(.top, 4)
+            case .weather:
+                // Nothing at all (2026-12-23): the forest shows through, the weather big at the bottom.
+                GlanceTop(glance: glance, height: 44, scan: keys.scan(44), plate: false, weather: false).padding(.top, 16).padding(.horizontal, 16)
+                Spacer(minLength: 0)
+                if let s = glance.state { BigWeather(weather: s.weather, time: s.timeOfDay).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 16) }
+            case .booked(let iv):
+                GlanceTop(glance: glance, height: 44, scan: keys.scan(44), plate: false).padding(.top, 16).padding(.horizontal, 16)
+                BookedLarge(iv: iv, logo: glance.logo(iv), now: glance.at)
+                    .padding(.top, Booked.gap).padding(.horizontal, 16).padding(.bottom, 16)
+            case .mixed(let iv, let later, let pages):
+                GlanceTop(glance: glance, height: 44, scan: keys.scan(44), plate: false).padding(.top, 16).padding(.horizontal, 16)
+                VStack(spacing: Booked.gap) {
+                    BookedCompact(iv: iv, logo: glance.logo(iv), now: glance.at)
+                    ForEach(Array(later.enumerated()), id: \.offset) { _, l in LaterRow(iv: l, logo: glance.logo(l), now: glance.at) }
                 }
+                .padding(.top, Booked.gap).padding(.horizontal, 16)
+                if !pages.isEmpty { LargePage(glance: glance, keys: keys, pages: pages).padding(.top, Booked.gap) } else { Spacer(minLength: 0) }
             }
-            .padding(.top, 4).padding(.horizontal, 16).padding(.bottom, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// One page of large's sections, with the page key on its first section.
+struct LargePage: View {
+    var glance: Glance
+    var keys: Keys
+    var pages: [[Glimpse.Block]]
+    var body: some View {
+        let at = glance.pager.at("large", of: pages.count), page = pages.isEmpty ? [] : pages[at], first = page.firstIndex { $0.isSection }
+        VStack(alignment: .leading, spacing: Glimpse.gap) {
+            if let g = glance.glimpse {
+                ForEach(page.indices, id: \.self) { i in
+                    LargeBlock(block: page[i], g: g, glance: glance, keys: keys,
+                               more: i == first && pages.count > 1 ? keys.page(pages.count, PageKeyFace(at: at, of: pages.count)) : nil)
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -407,10 +458,16 @@ extension Glance {
         switch size {
         case "medium":
             let rows = g.medium(scanning: scanning)
-            return rows.isEmpty ? [] : g.pictures(rows[pager.at(size, of: rows.count)])
+            if rows.isEmpty { return booked.flatMap { logoName($0.0) }.map { [$0] } ?? [] }
+            return g.pictures(rows[pager.at(size, of: rows.count)])
         case "large":
-            let pages = Glimpse.pages(g.large(scanning: scanning), room: Double(self.size.height) - 64 - 16)
-            return pages.isEmpty ? [] : pages[pager.at(size, of: pages.count)].flatMap { g.pictures($0) }
+            func page(_ pages: [[Glimpse.Block]]) -> [String] { pages.isEmpty ? [] : pages[pager.at(size, of: pages.count)].flatMap { g.pictures($0) } }
+            switch largeLook {
+            case .rows(let pages): return page(pages)
+            case .weather: return []
+            case .booked(let iv): return [logoName(iv)].compactMap { $0 }
+            case .mixed(let iv, let later, let pages): return ([iv] + later).compactMap(logoName) + page(pages)
+            }
         default: return []
         }
     }
