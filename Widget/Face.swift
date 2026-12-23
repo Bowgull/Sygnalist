@@ -190,7 +190,8 @@ struct LargeFace: View {
             case .booked(let iv):
                 GlanceTop(glance: glance, height: 44, scan: keys.scan(44), plate: false).padding(.top, 16).padding(.horizontal, 16)
                 BookedLarge(iv: iv, logo: glance.logo(iv), now: glance.at)
-                    .padding(.top, Booked.gap).padding(.horizontal, 16).padding(.bottom, 16)
+                    .padding(.top, Booked.gap).padding(.horizontal, 16)
+                Spacer(minLength: 16)   // the card ends after its prep; the forest shows under it
             case .mixed(let iv, let later, let pages):
                 GlanceTop(glance: glance, height: 44, scan: keys.scan(44), plate: false).padding(.top, 16).padding(.horizontal, 16)
                 VStack(spacing: Booked.gap) {
