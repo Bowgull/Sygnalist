@@ -82,6 +82,8 @@ struct Asker: TimelineProvider {
             // And once more when the Scan key turns back by itself.
             var ticks = (0..<10).map { Double($0) * 60 } + stride(from: 600.0, to: 7200, by: 300)
             if let back = g.key.turnsBack, back > g.at { ticks.append(back.timeIntervalSince(g.at) + 0.5) }
+            // And when an interview card turns by itself: into "today" at midnight, NOW at the start, gone an hour after.
+            ticks += (g.state?.interviewTurns(after: g.at) ?? []).map { $0.timeIntervalSince(g.at) + 0.5 }
             completion(Timeline(entries: ticks.sorted().map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Asker.every)))
         }
     }
