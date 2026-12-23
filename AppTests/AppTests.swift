@@ -432,4 +432,21 @@ final class Tryout: XCTestCase {
         let again = home.buttons["Ask the Mac again"].firstMatch; XCTAssert(again.exists, "the key is there"); again.tap(); Thread.sleep(forTimeInterval: 3)
         XCTAssert(says("No Mac address in this copy").exists, "a tap stays on the Home Screen"); shot("home-widget-tapped")
     }
+
+    /// The large one, the one with keys. It was left out of this copy until 2026-12-22, so on the real phone it sat grey.
+    func testLargeWidgetGoesOnTheHomeScreen() {
+        XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 2)
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); Thread.sleep(forTimeInterval: 1)
+        let edit = home.buttons["Edit"]; if edit.waitForExistence(timeout: 5) { edit.tap() }
+        let add = home.buttons["Add Widget"]; XCTAssert(add.waitForExistence(timeout: 5)); add.tap(); Thread.sleep(forTimeInterval: 2)
+        let find = home.searchFields.firstMatch; XCTAssert(find.waitForExistence(timeout: 10)); find.tap(); find.typeText("Sygnalist"); Thread.sleep(forTimeInterval: 2)
+        let ours = home.cells.matching(NSPredicate(format: "label CONTAINS 'Sygnalist'")).firstMatch
+        (ours.exists ? ours : home.staticTexts["Sygnalist"].firstMatch).tap(); Thread.sleep(forTimeInterval: 3)
+        // Medium is the first page of the sheet, large the next one over.
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.45)))
+        Thread.sleep(forTimeInterval: 3); shot("large-sheet")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.905)).tap(); Thread.sleep(forTimeInterval: 3)
+        let done = home.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() } else { XCUIDevice.shared.press(.home) }
+        XCTAssert(says("No Mac address in this copy").waitForExistence(timeout: 30), "the large one draws, it isn't left grey"); shot("large-widget")
+    }
 }

@@ -16,6 +16,12 @@ struct Asker: TimelineProvider {
     private static let every: TimeInterval = 20 * 60
     /// A short trail of what the widget did, sent with the next ask so the Mac's log shows what happened on the phone.
     private static let trail = files.appendingPathComponent("trail.txt")
+    /// What iOS counts against the widget's memory limit (about 30 MB), as "12.3MB".
+    static func megabytes() -> String {
+        var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let ok = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+        return ok == KERN_SUCCESS ? String(format: "%.1fMB", Double(info.phys_footprint) / 1_048_576) : "?"
+    }
     static func note(_ what: String) {
         let kept = (try? String(contentsOf: trail)) ?? ""
         let line = Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)) + " " + what
@@ -29,7 +35,7 @@ struct Asker: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         Task {
             let g = await ask()
-            Asker.note("timeline " + (g.state == nil ? "empty" : "ok"))
+            Asker.note("timeline " + (g.state == nil ? "empty" : "ok") + " mem " + Asker.megabytes())
             // The same answer again and again, so "5 min ago" stays true without asking.
             let ticks = (0..<10).map { Double($0) * 60 } + stride(from: 600.0, to: 7200, by: 300)
             completion(Timeline(entries: ticks.map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Asker.every)))
@@ -93,7 +99,7 @@ struct Act: AppIntent {
 struct Large: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "large", provider: Asker()) { e in
-            let _ = Asker.note("large drew " + (e.glance.state == nil ? "empty" : "rows"))
+            let _ = Asker.note("large drew " + (e.glance.state == nil ? "empty" : "rows") + " mem " + Asker.megabytes())
             LargeFace(glance: e.glance) { Button(intent: AskAgain()) { AgainFace() }.buttonStyle(.plain).accessibilityLabel("Ask the Mac again") } key: { act in
                 Button(intent: Act(act.tap)) { ActFace(act: act) }.buttonStyle(.plain).accessibilityLabel(act.tap.title)
             }
@@ -148,8 +154,6 @@ struct Lock: Widget {
         Medium()
         Lock()
         ScanLive()
-        #if !TESTBUILD
         Large()
-        #endif
     }
 }
