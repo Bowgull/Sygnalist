@@ -408,7 +408,7 @@ final class Tryout: XCTestCase {
     private func says(_ s: String) -> XCUIElement { home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }
 
     func testAlertRingsWithTheAppClosed() {
-        app.launchArguments = ["-fixture", "today"]; app.launch()
+        app.launchArguments = ["-fixture", "today", "-testAlertDue", "0", "-testAlertDone", "NO"]; app.launch()   // a fresh install: the note shows once
         let allow = home.buttons["Allow"]; XCTAssert(allow.waitForExistence(timeout: 30)); allow.tap()
         XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Test alert rings at")).firstMatch.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1); shot("test-app")
