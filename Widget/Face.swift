@@ -10,6 +10,15 @@ struct Glance {
     var hasAddress = true
     var logos: [String: Data] = [:]
     var key = ScanKey()         // where the Scan key's two taps stand
+    var seen: MacState?         // as the Mac said it, before the taps still waiting
+    var taps: [Tap] = []        // waiting for the Mac: their rows show lit
+    var pager = Pager()         // which page this size is on, and small's side
+    var size = CGSize(width: 364, height: 170)
+
+    /// The rows as the Claude widget drew them.
+    var glimpse: Glimpse? { (seen ?? state).map { Glimpse(state: $0, taps: taps, now: at) } }
+    /// The Mac is scanning, and can be reached.
+    var scanning: Bool { state?.scan.isRunning == true && !ScanKeyFace(glance: self, height: 0).off }
 }
 
 /// The top strip, as the Claude widget had it: the temperature, the interview plate only when one is booked, the Scan key.
@@ -40,13 +49,11 @@ struct InterviewPlate: View {
     var iv: Interview
     var now: Date
     var body: some View {
-        let cal = Calendar.current, days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: iv.at)).day ?? 0
-        let time = Words.clock(iv.at).replacingOccurrences(of: ":00", with: "").replacingOccurrences(of: " AM", with: "am").replacingOccurrences(of: " PM", with: "pm")
-        let day = days > 0 ? iv.at.formatted(.dateTime.weekday(.abbreviated)) + " " : ""
+        let days = Words.days(from: now, to: iv.at)
         VStack(alignment: .leading, spacing: 3) {
             Text(iv.company).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(Look.cream).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 5) {
-                Text(day + time).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(Look.lilac).lineLimit(1).minimumScaleFactor(0.7)
+                Text(InterviewPlate.when(iv, now: now, short: true)).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(Look.lilac).lineLimit(1).minimumScaleFactor(0.7)
                 Group {
                     if iv.at <= now { Text("NOW") }
                     else if days > 0 { Text("\(days) " + (days == 1 ? "DAY" : "DAYS")) }
@@ -57,6 +64,15 @@ struct InterviewPlate: View {
         }
         .padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(KeyFace(fill: Look.plate, lip: 2)).accessibilityElement(children: .combine)
+    }
+}
+
+extension InterviewPlate {
+    /// "Thu 3 PM", the weekday only when it isn't today. Short: "Thu 3pm".
+    static func when(_ iv: Interview, now: Date, short: Bool) -> String {
+        let day = Words.days(from: now, to: iv.at) > 0 ? iv.at.formatted(.dateTime.weekday(.abbreviated)) + " " : ""
+        let time = Words.clock(iv.at).replacingOccurrences(of: ":00", with: "")
+        return day + (short ? time.replacingOccurrences(of: " AM", with: "am").replacingOccurrences(of: " PM", with: "pm") : time)
     }
 }
 
@@ -92,101 +108,310 @@ struct ScanKeyFace: View {
     }
 }
 
-/// One line of the feed. The row opens the app at that thing, the keys act right here.
-struct GlanceRow<Keys: View>: View {
-    var line: Today.Line
-    var logo: Data?
-    var lines = 1
-    @ViewBuilder var keys: Keys
+/// Medium (2026-12-20, look only): everything in his order, one row per page, with a key to turn the pages.
+struct MediumFace: View {
+    var glance: Glance
+    var keys: Keys
     var body: some View {
-        HStack(spacing: 6) {
-            Link(destination: line.place.url) {
-                HStack(spacing: 8) {
-                    ZStack {
-                        Look.card
-                        if let image = logo.flatMap(Image.init(data:)) { image.resizable().scaledToFit() } else { IconView(line.id == "interview" ? .video : .company, size: 18).foregroundColor(Look.rust) }
+        let rh = floor(glance.size.height - 64 - 18 - 24 - 2), rows = glance.glimpse?.medium(scanning: glance.scanning) ?? []
+        let at = glance.pager.at("medium", of: rows.count)
+        VStack(spacing: 0) {
+            GlanceTop(glance: glance, height: 40, scan: keys.scan(40)).padding(.top, 16).padding(.horizontal, 16)
+            VStack(spacing: 2) {
+                if let g = glance.glimpse, !rows.isEmpty {
+                    MediumRow(row: rows[at], g: g, h: rh, glance: glance)
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        if rows.count > 1 { keys.page(rows.count, PageKeyFace(at: at, of: rows.count)) }
                     }
-                    .frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(line.title).font(.system(size: 15, weight: .bold, design: .rounded)).lineLimit(1)
-                        Text(line.line).font(.system(size: 13, design: .rounded)).foregroundColor(Look.brown).lineLimit(lines).minimumScaleFactor(0.85)
-                    }
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .foregroundColor(Look.ink).padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Look.parchment)).accessibilityElement(children: .combine)
+                    .frame(height: 24, alignment: .top)
+                } else { EmptyRow(h: rh, icon: .check, words: "All clear") }
             }
-            keys
+            .padding(.top, 8).padding(.horizontal, 16).padding(.bottom, 18)
+        }
+        .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+struct MediumRow: View {
+    var row: Glimpse.Row
+    var g: Glimpse
+    var h: CGFloat
+    var glance: Glance
+    var body: some View {
+        switch row {
+        case .trail: TrailRow(scan: glance.state?.scan ?? g.scan, h: h, now: glance.at, logos: glance.logos)
+        case .work:
+            if let w = g.working { OnItRow(work: w.0, more: w.more, h: h, now: glance.at, logos: glance.logos) }
+        case .need(let x): NeedRow(x: x, h: h, logos: glance.logos)
+        case .failed(let p): MakingLine(p: p, h: h, now: glance.at, logos: glance.logos)
+        case .job(let j): FreshRow(job: j, h: h)
         }
     }
 }
 
-/// Medium: the top of the feed, to look at. Its one key is Scan.
-struct MediumFace<Key: View>: View {
+/// Large (2026-12-20): the same sections as the app, packed into pages. A row opens that thing; only the keys act here.
+struct LargeFace: View {
     var glance: Glance
-    @ViewBuilder var scan: Key
+    var keys: Keys
     var body: some View {
-        let s = glance.state, lines = (s.map { $0.today(now: glance.at).feed(now: glance.at) } ?? []).filter { $0.id != "interview" }
-        VStack(alignment: .leading, spacing: 6) {
-            GlanceTop(glance: glance, height: 40, scan: scan)
-            if lines.isEmpty { AllClear(shown: s != nil) } else {
-                ForEach(lines.prefix(2)) { l in GlanceRow(line: l, logo: l.logo.flatMap { glance.logos[$0] }) { EmptyView() }.frame(maxHeight: 46) }
-                if lines.count == 1 { Spacer(minLength: 0) }
+        let g = glance.glimpse, pages = g.map { Glimpse.pages($0.large(scanning: glance.scanning), room: Double(glance.size.height) - 64 - 16) } ?? []
+        let at = glance.pager.at("large", of: pages.count), page = pages.isEmpty ? [] : pages[at], first = page.firstIndex { $0.isSection }
+        VStack(spacing: 0) {
+            GlanceTop(glance: glance, height: 44, scan: keys.scan(44)).padding(.top, 16).padding(.horizontal, 16)
+            VStack(alignment: .leading, spacing: Glimpse.gap) {
+                if let g {
+                    ForEach(page.indices, id: \.self) { i in
+                        LargeBlock(block: page[i], g: g, glance: glance, keys: keys,
+                                   more: i == first && pages.count > 1 ? keys.page(pages.count, PageKeyFace(at: at, of: pages.count)) : nil)
+                    }
+                }
             }
+            .padding(.top, 4).padding(.horizontal, 16).padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .foregroundColor(Look.cream).padding(.horizontal, 16).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
-/// Large: the same list, further down, with a key for whatever one tap can settle.
-struct LargeFace<Scan: View, Key: View>: View {
-    static var rows: Int { 5 }
+struct LargeBlock: View {
+    var block: Glimpse.Block
+    var g: Glimpse
     var glance: Glance
-    @ViewBuilder var scan: Scan
-    @ViewBuilder var key: (Today.Act) -> Key
+    var keys: Keys
+    var more: AnyView?
     var body: some View {
-        let s = glance.state, all = (s.map { $0.today(now: glance.at).feed(now: glance.at, acting: true) } ?? []).filter { $0.id != "interview" }, lines = all.prefix(Self.rows)
-        VStack(alignment: .leading, spacing: 7) {
-            GlanceTop(glance: glance, height: 44, scan: scan)
-            if lines.isEmpty { AllClear(shown: s != nil) } else {
-                ForEach(lines) { l in
-                    GlanceRow(line: l, logo: l.logo.flatMap { glance.logos[$0] }, lines: 2) { ForEach(l.acts, id: \.tap.mark) { key($0) } }.frame(maxHeight: 54)
-                }
-                if all.count > lines.count { Text("\(all.count - lines.count) more").font(.system(size: 13, weight: .bold, design: .rounded)).shadow(color: .black, radius: 2).frame(maxWidth: .infinity) }
+        let h = CGFloat(block.h), logos = glance.logos
+        switch block.piece {
+        case .section(let words, let count, let scan):
+            HStack(spacing: 6) {
+                HeadTag(words: words, count: count)
+                if scan, let s = glance.state?.scan { StepMini(scan: s, logos: logos) }
                 Spacer(minLength: 0)
+                if let more { more }
+            }
+            .frame(height: h, alignment: .top)
+        case .group(let x, let count):
+            let pick = (x.card.pick ?? 0) == 0 ? 2 : x.card.pick ?? 2
+            HStack(spacing: 6) {
+                Text(x.title).font(Old.font(13, .bold)).foregroundColor(Look.cream).fixedSize()
+                Text(count < 2 ? "1 to add" : pick < 2 ? "pick 1" : "pick 1 or 2").font(Old.font(13)).foregroundColor(Look.lilac).fixedSize()
+            }
+            .padding(.leading, 4).frame(maxWidth: .infinity, alignment: .leading).frame(height: h)
+        case .need(let x, let plain): NeedRow(x: x, h: h, plain: plain, logos: logos)
+        case .invite(let x): InviteLine(x: x, g: g, keys: keys, logos: logos)
+        case .person(let x, let p): PeopleLine(x: x, p: p, g: g, keys: keys, logos: logos)
+        case .slip(let x, let sub, let bad, let dark):
+            Opens(place: .card(x.id)) {
+                Bubble(h: h, fill: dark ? Look.plate : Look.parchment) {
+                    Mark(logo: x.logo.flatMap { logos[$0] }, dark: dark)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Words1(text: x.title, weight: .semibold, ink: dark ? Look.cream : Look.ink)
+                        Text(sub).font(Old.font(13, bad ? .bold : .regular)).lineSpacing(0)
+                            .foregroundColor(bad ? Look.rust : dark ? (sub == "Applying" ? Old.coral : Look.lilac) : Look.brown)
+                            .lineLimit(h > CGFloat(Glimpse.rowH) ? 2 : 1).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        case .prep(let p): MakingLine(p: p, h: h, dark: true, now: glance.at, logos: logos)
+        case .job(let j): JobLine(job: j, g: g, keys: keys, logos: logos)
+        case .empty(let words, let icon): EmptyRow(h: h, icon: icon == "binoculars" ? .binoculars : .check, words: words)
+        }
+    }
+}
+
+/// A new job: its logo with the board's badge, the role, pay, place and age, then Make resume and Skip.
+/// A tapped one stays where it is, lit, until the Mac has it.
+struct JobLine: View {
+    var job: Glimpse.JobRow
+    var g: Glimpse
+    var keys: Keys
+    var logos: [String: Data]
+    var body: some View {
+        let h = CGFloat(Glimpse.jobH), d = g.did(job), lit = d == "skip" ? "Skipped" : d == "apply" ? "Getting it ready" : nil
+        HStack(spacing: 8) {
+            Opens(place: .job(job.id)) {
+                Bubble(h: h, fill: d.map(Old.lit) ?? Look.parchment) {
+                    ZStack(alignment: .bottomTrailing) {
+                        Group {
+                            if let image = job.logo.flatMap({ logos[$0] }).flatMap(Image.init(data:)) {
+                                image.resizable().scaledToFit().frame(width: 26, height: 26).background(Look.card).clipShape(RoundedRectangle(cornerRadius: 7))
+                            } else { IconView(.company, size: 20).foregroundColor(Look.rust).frame(width: 26, height: 26) }
+                        }
+                        .frame(width: 30, height: 30, alignment: .topLeading)
+                        if let badge = Glimpse.board(job.source).flatMap({ logos[$0] }).flatMap(Image.init(data:)) {
+                            badge.resizable().scaledToFit().frame(width: 13, height: 13).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 3))
+                                .accessibilityLabel("Found on " + job.source)
+                        }
+                    }
+                    .frame(width: 30, height: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Words1(text: job.company, weight: .semibold, ink: Look.ink)
+                        if let lit { Words1(text: lit, weight: .bold, ink: Look.goldInk) } else if !job.role.isEmpty { Words1(text: Short.role(job.role, 16), ink: Look.brown) }
+                        Meta(job: job, room: 14)
+                    }
+                }
+            }
+            if let d, let lit { DoneSlot(h: h, words: lit, what: d) } else {
+                keys.act(Today.Act(kind: .resume, tap: .apply(job.job)), RowKeyFace(kind: .resume, h: h, label: "Make a resume for " + job.company))
+                keys.act(Today.Act(kind: .skip, tap: .skip(job.job)), RowKeyFace(kind: .skip, h: h, label: "Skip " + job.company))
             }
         }
-        .foregroundColor(Look.cream).padding(.horizontal, 16).padding(.top, 15).padding(.bottom, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(height: h)
     }
 }
 
-struct AllClear: View {
-    var shown: Bool
-    var body: some View { Text(shown ? "You're clear." : "").font(.system(size: 22, weight: .heavy, design: .rounded)).shadow(color: .black, radius: 3).frame(maxWidth: .infinity, maxHeight: .infinity) }
-}
-
-/// A small key: an icon over its word. Warm goes, cool passes.
-struct ActFace: View {
-    var act: Today.Act
+/// One person at a company, with Add and Pass. A tapped one waits lit until the Mac has it.
+struct PeopleLine: View {
+    var x: Glimpse.Need
+    var p: Glimpse.Person
+    var g: Glimpse
+    var keys: Keys
+    var logos: [String: Data]
     var body: some View {
-        let no = act.isNo, gold = act.kind == .apply, paper = act.kind == .resume
-        VStack(spacing: 1) {
-            IconView(icon, size: 17)
-            Text(act.word).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
+        let h = CGFloat(Glimpse.rowH), nope = g.tapped("no", x.id, person: p.n), wait = nope || p.isBusy || g.tapped("add", x.id, person: p.n)
+        HStack(spacing: 8) {
+            Opens(place: .card(x.id)) {
+                Bubble(h: h, fill: wait ? Old.lit(nope ? "no" : "add") : Look.parchment) {
+                    Mark(logo: x.logo.flatMap { logos[$0] })
+                    VStack(alignment: .leading, spacing: 1) {
+                        Words1(text: p.name, weight: .semibold, ink: Look.ink)
+                        Words1(text: nope ? "Not them" : wait ? "Adding" : Short.part(p.role), weight: wait ? .bold : .regular, ink: wait ? Look.goldInk : Look.brown)
+                    }
+                }
+            }
+            if wait { DoneSlot(h: h, words: (nope ? "Passed on " : "Adding ") + p.name, what: nope ? "no" : "add") } else {
+                if let add = Tap.person(x.card, p.n, add: true) { keys.act(Today.Act(kind: .add, tap: add), RowKeyFace(kind: .add, h: h, label: "Add " + p.name + ", " + x.title)) }
+                if let no = Tap.person(x.card, p.n, add: false) { keys.act(Today.Act(kind: .pass, tap: no), RowKeyFace(kind: .pass, h: h, label: "Pass on " + p.name + ", " + x.title)) }
+            }
         }
-        .foregroundColor(no ? Look.cream : gold ? Look.goldInk : paper ? Look.ink : Color(hex: 0x0E3A1C)).padding(.horizontal, 3).padding(.bottom, 3).frame(width: 54).frame(maxHeight: .infinity)
-        .background(KeyFace(fill: no ? Look.no : gold ? Look.gold : paper ? Color(hex: 0xFFFBF0) : Color(hex: 0xA9D6B4), lip: 4))
+        .frame(height: h)
     }
-    private var icon: Icon {
-        switch act.kind {
-        case .open: return .mail
-        case .approve, .apply: return .send
-        case .add: return .plus
-        case .accept: return .check
-        case .resume: return .file
-        case .pass, .skip: return .x
+}
+
+/// Someone who wants to connect, with Accept and Pass.
+struct InviteLine: View {
+    var x: Glimpse.Need
+    var g: Glimpse
+    var keys: Keys
+    var logos: [String: Data]
+    var body: some View {
+        let h = CGFloat(Glimpse.rowH), nope = g.tapped("pass", x.id), wait = nope || g.tapped("accept", x.id) || (!x.sendState.isEmpty && x.sendState != "failed")
+        HStack(spacing: 8) {
+            Opens(place: .card(x.id)) {
+                Bubble(h: h, fill: wait ? Old.lit(nope ? "pass" : "accept") : Look.parchment) {
+                    Mark(logo: x.logo.flatMap { logos[$0] })
+                    VStack(alignment: .leading, spacing: 1) {
+                        Words1(text: x.who, weight: .semibold, ink: Look.ink)
+                        Words1(text: nope ? "Passed" : wait ? "Accepting" : "Invite · " + (x.card.coName ?? x.line), weight: wait ? .bold : .regular, ink: wait ? Look.goldInk : Look.brown)
+                    }
+                }
+            }
+            if wait { DoneSlot(h: h, words: (nope ? "Passed on " : "Accepting ") + x.who, what: nope ? "pass" : "accept") } else {
+                if let yes = Tap.invite(x.card, accept: true) { keys.act(Today.Act(kind: .accept, tap: yes), RowKeyFace(kind: .accept, h: h, label: "Accept " + x.who)) }
+                if let no = Tap.invite(x.card, accept: false) { keys.act(Today.Act(kind: .pass, tap: no), RowKeyFace(kind: .pass, h: h, label: "Pass on " + x.who)) }
+            }
+        }
+        .frame(height: h)
+    }
+}
+
+/// Small: a flip key between Needs you and New jobs, one card per page, the interview first.
+struct SmallFace: View {
+    var glance: Glance
+    var keys: Keys
+    var body: some View {
+        let g = glance.glimpse, iv = glance.state?.interview(now: glance.at), new = glance.pager.new["small"] ?? false
+        let list = g?.small(new: new, interview: iv != nil) ?? [], at = glance.pager.at("small", of: list.count), rh = glance.size.height - 64
+        let word = new ? "New \(g?.fresh.count ?? 0)" : "Needs \((g?.needs.count ?? 0) + (iv == nil ? 0 : 1))"
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                keys.flip(FlipKeyFace(word: word))
+                Spacer(minLength: 0)
+                if list.count > 1 { keys.page(list.count, PageKeyFace(at: at, of: list.count, width: max(40, min(56, glance.size.width - 32 - 78 - 4)))) }
+            }
+            .frame(height: 32)
+            if list.isEmpty {
+                SmallCard(h: rh) {
+                    IconView(g == nil || new ? .binoculars : .check, size: 20).foregroundColor(Look.rust)
+                    Text(g == nil ? "Opening" : new ? "No new jobs" : "All clear").font(Old.font(15, .semibold)).foregroundColor(Look.ink).padding(.top, 6)
+                }
+            } else { SmallSlip(slip: list[at], iv: iv, h: rh, now: glance.at) }
+        }
+        .padding(16).foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+struct SmallCard<Content: View>: View {
+    var h: CGFloat
+    var fill = Look.parchment
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) { content; Spacer(minLength: 0) }
+            .padding(.vertical, 6).padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: h, alignment: .top)
+            .background(ContainerRelativeShape().fill(fill))
+    }
+}
+
+struct SmallSlip: View {
+    var slip: Glimpse.Slip
+    var iv: Interview?
+    var h: CGFloat
+    var now: Date
+    var body: some View {
+        switch slip {
+        case .interview:
+            if let iv {
+                let days = Words.days(from: now, to: iv.at)
+                SmallCard(h: h, fill: Look.plate) {
+                    name(iv.join, iv.company, Look.cream, .bold)
+                    Group {
+                        if iv.at <= now { Text("NOW") } else if days > 0 { Text("\(days) " + (days == 1 ? "DAY" : "DAYS")) } else { Text(timerInterval: now...iv.at, countsDown: true) }
+                    }
+                    .font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundColor(Look.gold).lineLimit(1)
+                    Words1(text: InterviewPlate.when(iv, now: now, short: false), ink: Look.lilac)
+                }
+            }
+        case .need(let x):
+            SmallCard(h: h) {
+                name(Place.card(x.id).url, x.head, Look.ink)
+                Words1(text: x.line, ink: Look.brown, lines: 4)
+            }
+        case .prep(let p):
+            SmallCard(h: h) {
+                name(Place.today.url, p.title, Look.ink)
+                Words1(text: p.step == .making ? p.doing : p.step == .failed ? "Couldn't do it" : "In line", weight: .bold, ink: p.step == .failed ? Look.rust : Look.brown, lines: 2)
+                if p.step == .making { Bar(from: begun(p.started, now), typical: p.typical, tint: Look.plum) }
+            }
+        case .job(let j):
+            SmallCard(h: h) {
+                name(Place.job(j.id).url, j.company, Look.ink)
+                Words1(text: j.pay.isEmpty ? "Pay not listed" : j.pay, weight: .bold, ink: Look.rust)
+                Words1(text: j.place, ink: Look.brown)
+            }
+        }
+    }
+    /// Only the name line opens it, so the slip is not one big button.
+    @ViewBuilder private func name(_ url: URL?, _ words: String, _ ink: Color, _ weight: Font.Weight = .semibold) -> some View {
+        let line = Text(words).font(Old.font(15, weight)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32)
+        if let url { Link(destination: url) { line } } else { line }
+    }
+}
+
+extension Glance {
+    /// The pictures the page on show needs, logos first. Only these are fetched.
+    func pictures(_ size: String) -> [String] {
+        guard let g = glimpse else { return [] }
+        switch size {
+        case "medium":
+            let rows = g.medium(scanning: scanning)
+            return rows.isEmpty ? [] : g.pictures(rows[pager.at(size, of: rows.count)])
+        case "large":
+            let pages = Glimpse.pages(g.large(scanning: scanning), room: Double(self.size.height) - 64 - 16)
+            return pages.isEmpty ? [] : pages[pager.at(size, of: pages.count)].flatMap { g.pictures($0) }
+        default: return []
         }
     }
 }
@@ -195,9 +420,11 @@ struct ActFace: View {
 struct WideForest: View {
     var time: TimeOfDay
     var tall = false
+    var square = false          // small: the tall one, cut to fit
     var body: some View {
         #if os(iOS)
-        if let i = UIImage(named: tall ? "tall-\(time.rawValue).jpg" : "wide-\(time.rawValue).png") { Image(uiImage: i).resizable() } else { Look.night }
+        if square, let i = UIImage(named: "tall-\(time.rawValue).jpg") { Image(uiImage: i).resizable().scaledToFill() }
+        else if let i = UIImage(named: tall ? "tall-\(time.rawValue).jpg" : "wide-\(time.rawValue).png") { Image(uiImage: i).resizable() } else { Look.night }
         #else
         Look.night
         #endif

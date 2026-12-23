@@ -43,6 +43,7 @@ extension Today {
         public enum Kind: Sendable { case open, approve, add, accept, apply, resume, pass, skip }
         public var kind: Kind
         public var tap: Tap
+        public init(kind: Kind, tap: Tap) { self.kind = kind; self.tap = tap }
         public var word: String {
             switch kind {
             case .open: return "Open"

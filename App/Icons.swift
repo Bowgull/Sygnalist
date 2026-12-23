@@ -34,6 +34,12 @@ enum Icon: String, CaseIterable {
     case go = "M5 12h14M13 6l6 6-6 6"
     case warn = "M12 8v5M12 17v.01M10.3 3.9L2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
     case binoculars = "M2.3 15a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M13.3 15a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M9 7h6M5 13l2-7h3M19 13l-2-7h-3"
+    // The Claude widget's own: a filled diamond for a row with no logo, and its people keys and labels.
+    case diamond = "M12 2.5l8.5 9.5-8.5 9.5-8.5-9.5z"
+    case personNo = "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7zM2 21c0-4 3-6 7-6c4 0 7 2 7 6M16 11h6"
+    case minus = "M5 12h14"
+    case handshake = "M2 11l3.5-3.5 3 1.5 3.5-2.5 3.5 2.5 3-1.5L22 11M5.5 7.5L2 11l6.5 6.5 1.5-1M18.5 7.5L22 11l-6 6-4-3M12 9.5l3.5 3.5M10 16.5l-2-2M12.5 17.5l-2-2"
+    case wave = "M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1 -6 6h-.5a6 6 0 0 1 -5 -2.7L3 13.5a1.5 1.5 0 0 1 2.5 -1.7L8 14M18.5 3.5c1 .8 1.8 1.8 2.2 3"
     case cog = "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"
 }
 
