@@ -14,6 +14,13 @@ struct Asker: TimelineProvider {
     private static let shelf = Shelf(file: files.appendingPathComponent("state.json"))
     /// Not oftener than iOS allows: about 40 to 70 times a day.
     private static let every: TimeInterval = 20 * 60
+    /// A short trail of what the widget did, sent with the next ask so the Mac's log shows what happened on the phone.
+    private static let trail = files.appendingPathComponent("trail.txt")
+    static func note(_ what: String) {
+        let kept = (try? String(contentsOf: trail)) ?? ""
+        let line = Date().formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)) + " " + what
+        try? String((kept + (kept.isEmpty ? "" : ", ") + line).suffix(200)).write(to: trail, atomically: true, encoding: .utf8)
+    }
 
     struct Entry: TimelineEntry { var glance: Glance; var date: Date { glance.at } }
 
@@ -22,6 +29,7 @@ struct Asker: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         Task {
             let g = await ask()
+            Asker.note("timeline " + (g.state == nil ? "empty" : "ok"))
             // The same answer again and again, so "5 min ago" stays true without asking.
             let ticks = (0..<10).map { Double($0) * 60 } + stride(from: 600.0, to: 7200, by: 300)
             completion(Timeline(entries: ticks.map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Asker.every)))
@@ -32,11 +40,14 @@ struct Asker: TimelineProvider {
         var g = Glance(at: Date())
         guard let mac = Asker.mac else { g.hasAddress = false; return g }
         await Asker.send(to: mac)               // anything that waited for the Mac goes first
+        let said = (try? String(contentsOf: Asker.trail)) ?? ""
+        try? FileManager.default.removeItem(at: Asker.trail)
         do {
-            let data = try await mac.answer()
+            let data = try await mac.answer(why: said)
             g.state = try MacState.read(data)
             try? Asker.shelf.keep(data)
-        } catch { g.reached = false; g.state = Asker.shelf.read() }
+            Asker.note("read ok")
+        } catch { g.reached = false; g.state = Asker.shelf.read(); Asker.note("failed " + String(describing: error).prefix(60)) }
         g.heard = g.state?.at
         g.state = g.state?.applying(await Asker.box.waiting, now: g.at)
         if let kept = try? FileManager.default.attributesOfItem(atPath: Asker.trouble.path)[.modificationDate] as? Date, g.at.timeIntervalSince(kept) < 3600 { g.trouble = try? String(contentsOf: Asker.trouble) }
@@ -82,6 +93,7 @@ struct Act: AppIntent {
 struct Large: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "large", provider: Asker()) { e in
+            let _ = Asker.note("large drew " + (e.glance.state == nil ? "empty" : "rows"))
             LargeFace(glance: e.glance) { Button(intent: AskAgain()) { AgainFace() }.buttonStyle(.plain).accessibilityLabel("Ask the Mac again") } key: { act in
                 Button(intent: Act(act.tap)) { ActFace(act: act) }.buttonStyle(.plain).accessibilityLabel(act.tap.title)
             }
@@ -95,6 +107,7 @@ struct Large: Widget {
 struct Medium: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "medium", provider: Asker()) { e in
+            let _ = Asker.note("medium drew " + (e.glance.state == nil ? "empty" : "rows"))
             MediumFace(glance: e.glance) { Button(intent: AskAgain()) { AgainFace() }.buttonStyle(.plain).accessibilityLabel("Ask the Mac again") }
                 .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night) }
         }

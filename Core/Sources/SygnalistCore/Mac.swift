@@ -69,8 +69,11 @@ public struct Mac: Sendable {
     }
 
     /// The answer as it came, for the shelf.
-    public func answer() async throws -> Data {
-        let (data, code) = try await wire.send(URLRequest(url: url("state", query: "app")))
+    /// - Parameter why: a few words the widget left about its last turn, for the Mac's log. Letters, digits and a little punctuation only.
+    public func answer(why: String = "") async throws -> Data {
+        let said = String(why.filter { $0.isLetter || $0.isNumber || " :.,-".contains($0) }.prefix(200))
+        let query = said.isEmpty ? "app" : "app&why=" + (said.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+        let (data, code) = try await wire.send(URLRequest(url: url("state", query: query)))
         guard code == 200 else { throw URLError(.badServerResponse) }
         return data
     }

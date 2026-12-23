@@ -62,7 +62,7 @@ extension Today {
 
     /// - Parameter acting: a place with keys. Companies with people to add get a line each there, not one row of logos.
     public func feed(now: Date, acting: Bool = false) -> [Line] {
-        let first = interview.map { [Line(id: "interview", title: $0.company, line: "Interview " + Words.when($0.at, now: now), logo: nil, place: .company(Company.key($0.company)))] } ?? []
+        let first = interview.map { [Line(id: "interview", title: $0.company, line: "Interview " + Words.when($0.at, now: now), logo: interviewLogo, place: .company(Company.key($0.company)))] } ?? []
         return first + sections(now: now).flatMap(\.items).flatMap { item -> [Line] in
             if acting, case .adders(let l) = item { return l.map { Item.card($0).line(now, acting: true) } }
             return [item.line(now, acting: acting)]

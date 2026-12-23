@@ -4,6 +4,8 @@ import Foundation
 public struct Today: Equatable, Sendable {
     /// Pinned on top.
     public var interview: Interview?
+    /// The interview company's logo, from its own row: the interview itself carries none.
+    public var interviewLogo: String?
     /// It is today: the clock shows.
     public var isInterviewDay = false
     // Then what waits, a real person first.
@@ -122,7 +124,9 @@ extension MacState {
         var t = Today()
         t.interview = interview(now: now)
         t.isInterviewDay = t.interview.map { Words.days(from: now, to: $0.at) == 0 } ?? false
-        t.after = companies(at: now).filter { $0.now == .how }
+        let all = companies(at: now)
+        t.interviewLogo = t.interview.flatMap { iv in all.first { $0.key == Company.key(iv.company) }?.logo }
+        t.after = all.filter { $0.now == .how }
         for card in needs where !card.isAtComputer {
             switch card.kind {
             case .reply, .accepted, .invite: t.people.append(card)
