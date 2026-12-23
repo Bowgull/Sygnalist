@@ -33,7 +33,7 @@ struct GlanceTop<Scan: View>: View {
         HStack(spacing: 6) {
             if weather, let s = glance.state, let t = s.weather.tempC {
                 HStack(spacing: 4) {
-                    PixelArt(pixels: Art.sky(s.weather.kind ?? "cloud", dark: s.timeOfDay == .night || s.timeOfDay == .dusk), scale: 1.5)
+                    SkyGlyph(kind: s.weather.kind ?? "cloud", dark: s.timeOfDay == .night || s.timeOfDay == .dusk)
                     Text("\(Int(t.rounded()))°").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(Look.cream).fixedSize()
                 }
                 .frame(width: 66, height: height).background(KeyFace(fill: Look.plate, lip: 2))
@@ -86,7 +86,7 @@ struct ScanKeyFace: View {
     var body: some View {
         let (word, fill, ink) = look
         HStack(spacing: 6) {
-            if word.count <= 6, ink != .white { IconView(.binoculars, size: 17) }
+            if word.count <= 6, ink != .white { Binoculars(size: 17) }
             Text(word).font(.system(size: 13, weight: .bold, design: .rounded)).multilineTextAlignment(.center).lineLimit(2).fixedSize()
         }
         .foregroundColor(ink).padding(.leading, 6).padding(.trailing, 10).padding(.bottom, 2)
