@@ -54,8 +54,6 @@ struct Asker: TimelineProvider {
         }
     }
     static let shelf = Shelf(file: files.appendingPathComponent("state.json"))
-    /// Not oftener than iOS allows: about 40 to 70 times a day.
-    private static let every: TimeInterval = 20 * 60
     /// A short trail of what the widget did, sent with the next ask so the Mac's log shows what happened on the phone.
     private static let trail = files.appendingPathComponent("trail.txt")
     /// What iOS counts against the widget's memory limit (about 30 MB), as "12.3MB".
@@ -78,13 +76,14 @@ struct Asker: TimelineProvider {
         Task {
             let g = await ask(context.family, context.displaySize)
             Asker.note("timeline " + (g.state == nil ? "empty" : "ok") + " mem " + Asker.megabytes())
+            // Asks again sooner while a scan runs or on an interview's day, later at night: iOS allows about 40 to 70 a day.
             // The same answer again and again, so "5 min ago" stays true without asking.
             // And once more when the Scan key turns back by itself.
             var ticks = (0..<10).map { Double($0) * 60 } + stride(from: 600.0, to: 7200, by: 300)
             if let back = g.key.turnsBack, back > g.at { ticks.append(back.timeIntervalSince(g.at) + 0.5) }
             // And when an interview card turns by itself: into "today" at midnight, NOW at the start, gone an hour after.
             ticks += (g.state?.interviewTurns(after: g.at) ?? []).map { $0.timeIntervalSince(g.at) + 0.5 }
-            completion(Timeline(entries: ticks.sorted().map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Asker.every)))
+            completion(Timeline(entries: ticks.sorted().map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Refresh.wait(g.state, now: g.at))))
         }
     }
 
@@ -122,6 +121,29 @@ struct Asker: TimelineProvider {
         // About 12 small pictures at most: the widget has about 30 MB. After a page tap only the ones already kept.
         for name in Glimpse.few(g.pictures(size)) { g.logos[name] = await logo(name, mac, kept: local) }
         return g
+    }
+    /// After a page or flip tap: the latest from the Mac, kept on the shelf so the next redraw shows it. Four seconds at most,
+    /// and never in the tap's way: the tap has already redrawn from what the phone had.
+    static func pull() async -> Bool {
+        guard let mac = Mac(address: Bundle.main.object(forInfoDictionaryKey: "MacAddress") as? String ?? "", wire: WebWire(timeout: 4)) else { return false }
+        let data: Data? = await withTaskGroup(of: Data?.self) { group in
+            group.addTask { try? await mac.answer(why: "tap") }
+            group.addTask { try? await Task.sleep(nanoseconds: 4_000_000_000); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        guard let data, (try? shelf.keep(data)) != nil else { note("pull none"); return false }
+        note("pull ok")
+        return true
+    }
+    /// Pulls in the background, then redraws that size from the phone again, with the fresh answer.
+    static func pullThenRedraw(_ size: String) {
+        Task.detached {
+            guard await pull() else { return }
+            drawLocally(size)
+            WidgetCenter.shared.reloadTimelines(ofKind: size)
+        }
     }
     static func send(to mac: Mac) async {
         let news = await box.flush(to: mac)
@@ -179,6 +201,7 @@ struct PagePress: AppIntent {
     func perform() async throws -> some IntentResult {
         Asker.drawLocally(size)
         Asker.pager(size) { $0.turn(size, of: of) }
+        Asker.pullThenRedraw(size)             // the page has turned already; fresh news follows if the Mac answers
         return .result()
     }
 }
@@ -193,6 +216,7 @@ struct FlipPress: AppIntent {
     func perform() async throws -> some IntentResult {
         Asker.drawLocally(size)
         Asker.pager(size) { $0.flip(size) }
+        Asker.pullThenRedraw(size)
         return .result()
     }
 }
