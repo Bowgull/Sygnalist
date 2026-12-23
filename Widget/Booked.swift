@@ -181,15 +181,18 @@ struct LaterRow: View {
 }
 
 /// Large with nothing at all: the forest, and the weather big in its corner. No weather, nothing.
+/// Medium draws it smaller: sky at 3, temperature 34.
 struct BigWeather: View {
     var weather: Weather
     var time: TimeOfDay
+    var sky: CGFloat = 4
+    var temp: CGFloat = 48
     var body: some View {
         if let t = weather.tempC {
-            HStack(spacing: 14) {
-                PixelArt(pixels: Art.sky(weather.kind ?? "cloud", dark: time == .night || time == .dusk), scale: 4)
+            HStack(spacing: sky == 4 ? 14 : 10) {
+                PixelArt(pixels: Art.sky(weather.kind ?? "cloud", dark: time == .night || time == .dusk), scale: sky)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(Int(t.rounded()))°").font(Booked.font(48, .heavy))
+                    Text("\(Int(t.rounded()))°").font(Booked.font(temp, .heavy))
                     if let w = weather.word { Text(w).font(Booked.font(15, .semibold)) }
                 }
                 .foregroundColor(Look.cream).shadow(color: .black, radius: 1.5, x: 0, y: 1)

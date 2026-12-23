@@ -44,6 +44,7 @@ struct ClearWall: View {
                 large(Glance(at: at, state: quiet, heard: state.at, size: ClearWall.big))
                 large(Glance(at: at, state: ClearWall.booked(state, later: [ClearWall.another(iv)]), heard: state.at, size: ClearWall.big))
             }
+            medium(Glance(at: at, state: ClearWall.booked(quiet, dropNext: true, later: []), heard: state.at))
             large(Glance(at: at, state: ClearWall.booked(quiet, dropNext: true, later: []), heard: state.at, size: ClearWall.big))
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("clearwall")

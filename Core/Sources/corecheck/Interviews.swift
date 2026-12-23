@@ -67,6 +67,10 @@ func laterCheck() {
     same(["clear", "cloud", "fog", "rain", "snow", "storm"].map { Weather(kind: $0).word }, ["Clear", "Cloudy", "Fog", "Rain", "Snow", "Storm"], "a word for every sky")
     same(Weather().word, "Cloudy", "no kind is drawn as cloud")
     same(Weather(kind: "hail").word, nil, "a sky the widget doesn't know says nothing")
+    let calm = state(fixture("clear"))!
+    check(Glimpse(state: calm, taps: [], now: calm.at).medium(scanning: false).isEmpty && calm.interview(now: calm.at) == nil && calm.later.isEmpty,
+          "nothing booked, nothing waiting: medium has no rows, so it shows the forest and the weather")
+    same(calm.weather.word, "Clear", "with the sky in a word")
 
     // The logo the cards use is the company's own row's.
     same(good.logo(of: iv.company, at: good.at), good.today(now: good.at).interviewLogo, "the same logo as the app's pinned interview")

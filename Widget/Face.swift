@@ -126,18 +126,26 @@ struct MediumFace: View {
             }
             .padding(.top, 16).padding(.horizontal, 16).padding(.bottom, 18)
             .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if rows.isEmpty {
+            // Nothing booked, nothing waiting (2026-12-23): the forest, the weather big at the bottom, only the Scan key.
+            VStack(spacing: 0) {
+                GlanceTop(glance: glance, height: 40, scan: keys.scan(40), plate: false, weather: false).padding(.top, 16).padding(.horizontal, 16)
+                Spacer(minLength: 0)
+                if let s = glance.state { BigWeather(weather: s.weather, time: s.timeOfDay, sky: 3, temp: 34).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 12) }
+            }
+            .foregroundColor(Look.cream).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
         VStack(spacing: 0) {
             GlanceTop(glance: glance, height: 40, scan: keys.scan(40)).padding(.top, 16).padding(.horizontal, 16)
             VStack(spacing: 2) {
-                if let g = glance.glimpse, !rows.isEmpty {
+                if let g = glance.glimpse {
                     MediumRow(row: rows[at], g: g, h: rh, glance: glance)
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
                         if rows.count > 1 { keys.page(rows.count, PageKeyFace(at: at, of: rows.count)) }
                     }
                     .frame(height: 24, alignment: .top)
-                } else { EmptyRow(h: rh, icon: .check, words: "All clear") }
+                }
             }
             .padding(.top, 8).padding(.horizontal, 16).padding(.bottom, 18)
         }
