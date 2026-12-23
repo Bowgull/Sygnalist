@@ -9,33 +9,86 @@ struct Glance {
     var reached = true
     var hasAddress = true
     var logos: [String: Data] = [:]
-    var trouble: String?        // a tap that didn't make it
+    var key = ScanKey()         // where the Scan key's two taps stand
 }
 
-/// The weather, when the Mac last spoke, and the key that asks it again.
-struct GlanceTop<Again: View>: View {
+/// The top strip, as the Claude widget had it: the temperature, the interview plate only when one is booked, the Scan key.
+struct GlanceTop<Scan: View>: View {
     var glance: Glance
-    var again: Again
+    var height: CGFloat
+    var scan: Scan
     var body: some View {
-        HStack(spacing: 8) {
-            if let s = glance.state {
-                HStack(spacing: 5) {
+        HStack(spacing: 6) {
+            if let s = glance.state, let t = s.weather.tempC {
+                HStack(spacing: 4) {
                     PixelArt(pixels: Art.sky(s.weather.kind ?? "cloud", dark: s.timeOfDay == .night || s.timeOfDay == .dusk), scale: 1.5)
-                    if let t = s.weather.tempC { Text("\(Int(t.rounded()))°").font(.system(size: 15, weight: .bold, design: .rounded)) }
+                    Text("\(Int(t.rounded()))°").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundColor(Look.cream).fixedSize()
                 }
-                .padding(.horizontal, 9).padding(.bottom, 2).frame(height: 34).background(KeyFace(fill: Look.plate, lip: 3))
+                .frame(width: 66, height: height).background(KeyFace(fill: Look.plate, lip: 2))
             }
-            Text(heard).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(glance.reached && glance.trouble == nil ? Look.cream : Look.ember).lineLimit(2).minimumScaleFactor(0.8)
-                .shadow(color: .black, radius: 2).shadow(color: .black.opacity(0.8), radius: 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            again
+            if let iv = glance.state?.interview(now: glance.at) {
+                Link(destination: Place.company(Company.key(iv.company)).url) { InterviewPlate(iv: iv, now: glance.at).frame(maxWidth: .infinity).frame(height: height) }
+            } else { Spacer(minLength: 0) }
+            scan
         }
+        .frame(height: height)
     }
-    private var heard: String {
-        guard glance.hasAddress else { return "No Mac address in this copy" }
-        if let t = glance.trouble { return t }
-        let ago = glance.heard.map { Words.minutes($0, now: glance.at).replacingOccurrences(of: " ", with: "\u{A0}") }
-        return glance.reached ? "Mac, " + (ago ?? "just now") : "Can't reach Mac" + (ago.map { ". Last heard " + $0 } ?? "")
+}
+
+/// The booked interview: the company, its day and time, and how long until it (a live countdown on the day).
+struct InterviewPlate: View {
+    var iv: Interview
+    var now: Date
+    var body: some View {
+        let cal = Calendar.current, days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: iv.at)).day ?? 0
+        let time = Words.clock(iv.at).replacingOccurrences(of: ":00", with: "").replacingOccurrences(of: " AM", with: "am").replacingOccurrences(of: " PM", with: "pm")
+        let day = days > 0 ? iv.at.formatted(.dateTime.weekday(.abbreviated)) + " " : ""
+        VStack(alignment: .leading, spacing: 3) {
+            Text(iv.company).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(Look.cream).lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: 5) {
+                Text(day + time).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(Look.lilac).lineLimit(1).minimumScaleFactor(0.7)
+                Group {
+                    if iv.at <= now { Text("NOW") }
+                    else if days > 0 { Text("\(days) " + (days == 1 ? "DAY" : "DAYS")) }
+                    else { Text(timerInterval: now...iv.at, countsDown: true) }
+                }
+                .font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(Look.gold).lineLimit(1).fixedSize()
+            }
+        }
+        .padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(KeyFace(fill: Look.plate, lip: 2)).accessibilityElement(children: .combine)
+    }
+}
+
+/// The Scan key: binoculars and a word, two taps for anything to happen.
+struct ScanKeyFace: View {
+    var glance: Glance
+    var height: CGFloat
+    var body: some View {
+        let (word, fill, ink) = look
+        HStack(spacing: 6) {
+            if word.count <= 6, ink != .white { IconView(.binoculars, size: 17) }
+            Text(word).font(.system(size: 13, weight: .bold, design: .rounded)).multilineTextAlignment(.center).lineLimit(2).fixedSize()
+        }
+        .foregroundColor(ink).padding(.leading, 6).padding(.trailing, 10).padding(.bottom, 2)
+        .frame(width: 98, height: height).background(KeyFace(fill: fill, lip: 4))
+        .accessibilityElement(children: .ignore).accessibilityLabel(label)
+    }
+    /// Can't reach the Mac when nothing good has come for half an hour.
+    var off: Bool { !glance.hasAddress || glance.state == nil || (!glance.reached && glance.at.timeIntervalSince(glance.heard ?? .distantPast) > 29 * 60) }
+    var face: SygnalistCore.ScanKey.Face { glance.key.face(glance.state?.scan ?? SygnalistCore.Scan(), now: glance.at) }
+    var label: String { face == .stop ? "Stop the scan" : off && ![.stopping, .scanning, .ask, .askResume].contains(face) ? "Can't reach Mac" : face.word }
+    private var look: (String, Color, Color) {
+        switch face {
+        case .stopping: return ("Stopping", Look.plum, Color(hex: 0xF3EAFF))
+        case .ask: return ("Start\nscan?", Look.leaf, Look.leafInk)
+        case .askResume: return ("Resume\nscan?", Look.leaf, Look.leafInk)
+        case _ where off: return ("Can't reach\nMac", Look.off, .white)
+        case .stop: return ("Stop", Look.rust, .white)
+        case .scanning: return ("Scanning", Look.gold, Look.goldInk)
+        case .resume: return ("Resume", Look.gold, Look.goldInk)
+        case .scan: return ("Scan", Look.gold, Look.goldInk)
+        }
     }
 }
 
@@ -68,14 +121,14 @@ struct GlanceRow<Keys: View>: View {
     }
 }
 
-/// Medium: the top of the feed, to look at. The one key asks the Mac again.
-struct MediumFace<Again: View>: View {
+/// Medium: the top of the feed, to look at. Its one key is Scan.
+struct MediumFace<Key: View>: View {
     var glance: Glance
-    @ViewBuilder var again: Again
+    @ViewBuilder var scan: Key
     var body: some View {
-        let s = glance.state, lines = s.map { $0.today(now: glance.at).feed(now: glance.at) } ?? []
+        let s = glance.state, lines = (s.map { $0.today(now: glance.at).feed(now: glance.at) } ?? []).filter { $0.id != "interview" }
         VStack(alignment: .leading, spacing: 6) {
-            GlanceTop(glance: glance, again: again)
+            GlanceTop(glance: glance, height: 40, scan: scan)
             if lines.isEmpty { AllClear(shown: s != nil) } else {
                 ForEach(lines.prefix(2)) { l in GlanceRow(line: l, logo: l.logo.flatMap { glance.logos[$0] }) { EmptyView() }.frame(maxHeight: 46) }
                 if lines.count == 1 { Spacer(minLength: 0) }
@@ -87,15 +140,15 @@ struct MediumFace<Again: View>: View {
 }
 
 /// Large: the same list, further down, with a key for whatever one tap can settle.
-struct LargeFace<Again: View, Key: View>: View {
+struct LargeFace<Scan: View, Key: View>: View {
     static var rows: Int { 5 }
     var glance: Glance
-    @ViewBuilder var again: Again
+    @ViewBuilder var scan: Scan
     @ViewBuilder var key: (Today.Act) -> Key
     var body: some View {
-        let s = glance.state, all = s.map { $0.today(now: glance.at).feed(now: glance.at, acting: true) } ?? [], lines = all.prefix(Self.rows)
+        let s = glance.state, all = (s.map { $0.today(now: glance.at).feed(now: glance.at, acting: true) } ?? []).filter { $0.id != "interview" }, lines = all.prefix(Self.rows)
         VStack(alignment: .leading, spacing: 7) {
-            GlanceTop(glance: glance, again: again)
+            GlanceTop(glance: glance, height: 44, scan: scan)
             if lines.isEmpty { AllClear(shown: s != nil) } else {
                 ForEach(lines) { l in
                     GlanceRow(line: l, logo: l.logo.flatMap { glance.logos[$0] }, lines: 2) { ForEach(l.acts, id: \.tap.mark) { key($0) } }.frame(maxHeight: 54)
@@ -149,8 +202,4 @@ struct WideForest: View {
         Look.night
         #endif
     }
-}
-/// The face of the refresh key.
-struct AgainFace: View {
-    var body: some View { IconView(.again, size: 18).foregroundColor(Look.goldInk).padding(.bottom, 2).frame(width: 44, height: 34).background(KeyFace(fill: Look.gold, lip: 4)) }
 }

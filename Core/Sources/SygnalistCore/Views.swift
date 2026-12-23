@@ -194,6 +194,8 @@ extension MacState {
             join("resume", job.id, job.company, job.role, job.logo)
         case "line": line?.apply(what, t.about); if line?.rows.isEmpty == true { line = nil }
         case "skip": fresh.removeAll { $0.id == t.about }
+        case "scan": if !scan.isRunning { scan.status = .scanning; scan.started = t.at; scan.stopping = false }
+        case "stop": if scan.isRunning { scan.stopping = true }
         case "act": needs.removeAll { $0.id == t.about }; preparing.removeAll { $0.id == t.about }
         case "approve": if let i, needs[i].send?.isBusy != true { needs[i].send = .init(state: "queued") }
         case "applyforme": if let i, !needs[i].isSending { needs[i].apply = .init(state: "queued"); join("apply", needs[i].id, needs[i].title, needs[i].role, needs[i].logo) }

@@ -256,3 +256,43 @@ func theLine() async {
     let page = try? await mac.mac.state()
     check(page == nil, "a sign-in page is not a state")
 }
+
+/// The widget's Scan key: two taps to start, two to stop, and it turns back by itself.
+func scanKeyCheck() {
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    var idle = Scan(), key = ScanKey()
+    same(key.face(idle, now: t), .scan, "plain Scan")
+    var r = key.press(idle, now: t)
+    same(r.tap, nil, "the first tap only asks")
+    key = r.key
+    same(key.face(idle, now: t + 10), .ask, "it asks")
+    same(key.face(idle, now: t + 31), .scan, "after 30 seconds it is plain Scan again")
+    same(key.turnsBack, t + 30, "and redraws then")
+    same(key.press(idle, now: t + 31).tap, nil, "a tap after that only asks again")
+    r = key.press(idle, now: t + 10)
+    same(r.tap?.path, "scan", "the second tap starts it")
+    same(r.tap?.body.isEmpty, true, "a plain scan, not a resume")
+    same(r.key, ScanKey(), "and the key forgets")
+    idle.status = .stopped
+    same(ScanKey().face(idle, now: t), .resume, "a stopped scan offers Resume")
+    same(ScanKey(sure: t).face(idle, now: t + 5), .askResume, "and asks Resume scan?")
+    same(ScanKey(sure: t).press(idle, now: t + 5).tap?.text("resume"), nil, "resume rides as a flag")
+    same(ScanKey(sure: t).press(idle, now: t + 5).tap?.body["resume"], .flag(true), "resume picks it back up")
+    var running = Scan(); running.status = .scanning
+    same(ScanKey().face(running, now: t), .scanning, "it says Scanning")
+    r = ScanKey().press(running, now: t)
+    same(r.tap, nil, "one tap while scanning stops nothing")
+    same(r.key.face(running, now: t + 60), .stop, "it arms Stop")
+    same(r.key.face(running, now: t + 121), .scanning, "for 2 minutes")
+    same(r.key.press(running, now: t + 60).tap?.path, "stop", "the second tap stops it")
+    running.stopping = true
+    same(ScanKey(arm: t).face(running, now: t), .stopping, "Stopping while it winds down")
+    same(ScanKey(arm: t).press(running, now: t).tap, nil, "a tap then does nothing")
+    same(ScanKey(sure: t + 60).face(Scan(), now: t), .scan, "a clock that went back never leaves it asking")
+    // A waiting tap shows at once.
+    let s = state(fixture("today"))!
+    let started = s.applying([Tap.scan()], now: Date() + 1).scan
+    same(started.isRunning, true, "a scan tap shows Scanning before the Mac answers")
+    var on = s; on.scan.status = .scanning
+    same(on.applying([Tap.stopScan()], now: Date() + 1).scan.stopping, true, "a stop tap shows Stopping")
+}

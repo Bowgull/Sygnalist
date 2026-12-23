@@ -9,7 +9,7 @@ struct WidgetWall: View {
         VStack(spacing: 20) {
             if UserDefaults.standard.bool(forKey: "lockwall"), let s = store.shown { LockWall(state: s) } else if let s = store.shown {
                 face(Glance(at: s.at + 240, state: s, heard: s.at))
-                LargeFace(glance: Glance(at: s.at + 240, state: s, heard: s.at)) { AgainFace() } key: { ActFace(act: $0) }
+                LargeFace(glance: Glance(at: s.at + 240, state: s, heard: s.at)) { ScanKeyFace(glance: Glance(at: s.at + 240, state: s, heard: s.at), height: 44) } key: { ActFace(act: $0) }
                     .background(WideForest(time: s.timeOfDay, tall: true)).frame(width: 364, height: 382).clipShape(RoundedRectangle(cornerRadius: 24))
                 face(Glance(at: s.at + 7500, state: s, heard: s.at, reached: false))
             }
@@ -17,7 +17,7 @@ struct WidgetWall: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("wall")
     }
     private func face(_ g: Glance) -> some View {
-        MediumFace(glance: g) { AgainFace() }.background(WideForest(time: g.state?.timeOfDay ?? .night)).frame(width: 364, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
+        MediumFace(glance: g) { ScanKeyFace(glance: g, height: 40) }.background(WideForest(time: g.state?.timeOfDay ?? .night)).frame(width: 364, height: 170).clipShape(RoundedRectangle(cornerRadius: 24))
     }
 }
 

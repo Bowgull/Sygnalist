@@ -428,9 +428,12 @@ final class Tryout: XCTestCase {
         // while it draws the preview lost the connection on the slow Intel Mac.
         Thread.sleep(forTimeInterval: 3); home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.905)).tap(); Thread.sleep(forTimeInterval: 3)
         let done = home.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() } else { XCUIDevice.shared.press(.home) }
-        XCTAssert(says("No Mac address in this copy").waitForExistence(timeout: 30), "it runs, and says what it is missing"); shot("home-widget")
-        let again = home.buttons["Ask the Mac again"].firstMatch; XCTAssert(again.exists, "the key is there"); again.tap(); Thread.sleep(forTimeInterval: 3)
-        XCTAssert(says("No Mac address in this copy").exists, "a tap stays on the Home Screen"); shot("home-widget-tapped")
+        // No Mac in this copy, so the Scan key says so. One tap only asks, and stays on the Home Screen.
+        let scan = home.buttons["Can't reach Mac"].firstMatch
+        XCTAssert(scan.waitForExistence(timeout: 30), "it runs, and its Scan key says what it is missing"); shot("home-widget")
+        scan.tap()
+        XCTAssert(home.buttons["Start scan?"].firstMatch.waitForExistence(timeout: 15), "the first tap asks, it starts nothing"); shot("home-widget-tapped")
+        XCTAssert(home.buttons["Can't reach Mac"].firstMatch.waitForExistence(timeout: 60), "and after 30 seconds it turns back by itself")
     }
 
     /// The large one, the one with keys. It was left out of this copy until 2026-12-22, so on the real phone it sat grey.
@@ -447,6 +450,6 @@ final class Tryout: XCTestCase {
         Thread.sleep(forTimeInterval: 3); shot("large-sheet")
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.905)).tap(); Thread.sleep(forTimeInterval: 3)
         let done = home.buttons["Done"]; if done.waitForExistence(timeout: 3) { done.tap() } else { XCUIDevice.shared.press(.home) }
-        XCTAssert(says("No Mac address in this copy").waitForExistence(timeout: 30), "the large one draws, it isn't left grey"); shot("large-widget")
+        XCTAssert(home.buttons["Can't reach Mac"].firstMatch.waitForExistence(timeout: 30), "the large one draws with its Scan key, it isn't left grey"); shot("large-widget")
     }
 }

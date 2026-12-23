@@ -9,9 +9,16 @@ struct Asker: TimelineProvider {
     /// One for the whole widget: the list and the keys run in the same place.
     static let box = Outbox(file: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("taps.json"))
     static var mac: Mac? { Mac(address: Bundle.main.object(forInfoDictionaryKey: "MacAddress") as? String ?? "") }
-    /// What didn't make it, until the next tap or an hour has gone.
-    static let trouble = files.appendingPathComponent("trouble.txt")
-    private static let shelf = Shelf(file: files.appendingPathComponent("state.json"))
+    /// Where the Scan key's two taps stand.
+    static let keyFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("scankey.json")
+    static var key: ScanKey {
+        get { (try? Data(contentsOf: keyFile)).flatMap { try? JSONDecoder().decode(ScanKey.self, from: $0) } ?? ScanKey() }
+        set {
+            try? FileManager.default.createDirectory(at: keyFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? JSONEncoder().encode(newValue).write(to: keyFile, options: .atomic)
+        }
+    }
+    static let shelf = Shelf(file: files.appendingPathComponent("state.json"))
     /// Not oftener than iOS allows: about 40 to 70 times a day.
     private static let every: TimeInterval = 20 * 60
     /// A short trail of what the widget did, sent with the next ask so the Mac's log shows what happened on the phone.
@@ -37,13 +44,16 @@ struct Asker: TimelineProvider {
             let g = await ask()
             Asker.note("timeline " + (g.state == nil ? "empty" : "ok") + " mem " + Asker.megabytes())
             // The same answer again and again, so "5 min ago" stays true without asking.
-            let ticks = (0..<10).map { Double($0) * 60 } + stride(from: 600.0, to: 7200, by: 300)
-            completion(Timeline(entries: ticks.map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Asker.every)))
+            // And once more when the Scan key turns back by itself.
+            var ticks = (0..<10).map { Double($0) * 60 } + stride(from: 600.0, to: 7200, by: 300)
+            if let back = g.key.turnsBack, back > g.at { ticks.append(back.timeIntervalSince(g.at) + 0.5) }
+            completion(Timeline(entries: ticks.sorted().map { var e = g; e.at = g.at + $0; return Entry(glance: e) }, policy: .after(g.at + Asker.every)))
         }
     }
 
     func ask() async -> Glance {
         var g = Glance(at: Date())
+        g.key = Asker.key
         guard let mac = Asker.mac else { g.hasAddress = false; return g }
         await Asker.send(to: mac)               // anything that waited for the Mac goes first
         let said = (try? String(contentsOf: Asker.trail)) ?? ""
@@ -56,13 +66,12 @@ struct Asker: TimelineProvider {
         } catch { g.reached = false; g.state = Asker.shelf.read(); Asker.note("failed " + String(describing: error).prefix(60)) }
         g.heard = g.state?.at
         g.state = g.state?.applying(await Asker.box.waiting, now: g.at)
-        if let kept = try? FileManager.default.attributesOfItem(atPath: Asker.trouble.path)[.modificationDate] as? Date, g.at.timeIntervalSince(kept) < 3600 { g.trouble = try? String(contentsOf: Asker.trouble) }
         for name in Set((g.state?.today(now: g.at).feed(now: g.at, acting: true) ?? []).prefix(6).compactMap(\.logo)) { g.logos[name] = await logo(name, mac) }
         return g
     }
     static func send(to mac: Mac) async {
-        let news = await box.flush(to: mac), bad = news.refused + news.bad
-        if let last = bad.last { try? ("Didn't work: " + last.title).write(to: trouble, atomically: true, encoding: .utf8) }
+        let news = await box.flush(to: mac)
+        for t in news.refused + news.bad { note("refused " + t.path) }
     }
     private func logo(_ name: String, _ mac: Mac) async -> Data? {
         let file = Asker.files.appendingPathComponent(String(name.map { $0.isLetter || $0.isNumber ? $0 : "_" }))
@@ -73,11 +82,21 @@ struct Asker: TimelineProvider {
     }
 }
 
-/// A tap on the key. iOS asks the widget for a new answer as soon as this ends.
-struct AskAgain: AppIntent {
-    static let title: LocalizedStringResource = "Ask the Mac again"
+/// A tap on Scan. The first only asks; the second sends the scan (or the stop) straight to the Mac.
+/// iOS asks the widget for a new answer as soon as this ends, so the key changes at once.
+struct ScanPress: AppIntent {
+    static let title: LocalizedStringResource = "Scan"
     static let isDiscoverable = false
-    func perform() async throws -> some IntentResult { .result() }
+    func perform() async throws -> some IntentResult {
+        let scan = Asker.shelf.read()?.applying(await Asker.box.waiting).scan ?? Scan()
+        let r = Asker.key.press(scan, now: Date())
+        Asker.key = r.key
+        if let tap = r.tap {
+            try await Asker.box.add(tap)
+            if let mac = Asker.mac { await Asker.send(to: mac) }
+        }
+        return .result()
+    }
 }
 
 /// A key on a row. It carries the whole tap as he saw it, so what he said yes to is what goes, or nothing does.
@@ -88,7 +107,6 @@ struct Act: AppIntent {
     init() {}
     init(_ tap: Tap) { self.tap = (try? JSONEncoder().encode(tap)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
     func perform() async throws -> some IntentResult {
-        try? FileManager.default.removeItem(at: Asker.trouble)
         let made = try JSONDecoder().decode(Tap.self, from: Data(tap.utf8))
         try await Asker.box.add(made)                 // written down first: no Mac right now means it goes next time
         if let mac = Asker.mac { await Asker.send(to: mac) }
@@ -96,11 +114,16 @@ struct Act: AppIntent {
     }
 }
 
+func scanKey(_ g: Glance, _ height: CGFloat) -> some View {
+    let face = ScanKeyFace(glance: g, height: height)
+    return Button(intent: ScanPress()) { face }.buttonStyle(.plain).accessibilityLabel(face.label)
+}
+
 struct Large: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "large", provider: Asker()) { e in
             let _ = Asker.note("large drew " + (e.glance.state == nil ? "empty" : "rows") + " mem " + Asker.megabytes())
-            LargeFace(glance: e.glance) { Button(intent: AskAgain()) { AgainFace() }.buttonStyle(.plain).accessibilityLabel("Ask the Mac again") } key: { act in
+            LargeFace(glance: e.glance) { scanKey(e.glance, 44) } key: { act in
                 Button(intent: Act(act.tap)) { ActFace(act: act) }.buttonStyle(.plain).accessibilityLabel(act.tap.title)
             }
             .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night, tall: true) }
@@ -114,7 +137,7 @@ struct Medium: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "medium", provider: Asker()) { e in
             let _ = Asker.note("medium drew " + (e.glance.state == nil ? "empty" : "rows"))
-            MediumFace(glance: e.glance) { Button(intent: AskAgain()) { AgainFace() }.buttonStyle(.plain).accessibilityLabel("Ask the Mac again") }
+            MediumFace(glance: e.glance) { scanKey(e.glance, 40) }
                 .containerBackground(for: .widget) { WideForest(time: e.glance.state?.timeOfDay ?? .night) }
         }
         .configurationDisplayName("Sygnalist").description("What needs you.")
