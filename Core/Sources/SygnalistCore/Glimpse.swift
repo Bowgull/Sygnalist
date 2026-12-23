@@ -2,13 +2,21 @@ import Foundation
 
 /// The Claude widget's short words, as it had them.
 public enum Short {
+    /// Each pattern is read once. NSCache is safe from any thread.
+    private static let made = NSCache<NSString, NSRegularExpression>()
+    private static func re(_ pattern: String) -> NSRegularExpression? {
+        if let kept = made.object(forKey: pattern as NSString) { return kept }
+        guard let new = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return nil }
+        made.setObject(new, forKey: pattern as NSString)
+        return new
+    }
     private static func match(_ pattern: String, _ text: String) -> [String?]? {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-              let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        guard let m = re(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
         return (0..<m.numberOfRanges).map { Range(m.range(at: $0), in: text).map { String(text[$0]) } }
     }
     private static func swap(_ text: String, _ pattern: String, _ with: String) -> String {
-        text.replacingOccurrences(of: pattern, with: with, options: [.regularExpression, .caseInsensitive])
+        guard let re = re(pattern) else { return text }
+        return re.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: with))
     }
     /// Whole thousands: the tap opens the exact posting.
     private static func kay(_ n: String) -> String {
@@ -29,13 +37,25 @@ public enum Short {
         if let m = match(#"(\d+)\s*([hdw])"#, s), let n = m[1], let u = m[2] { return n + u.lowercased() }
         return String(s.prefix(8))
     }
-    /// Every job is in one city or remote, so the city goes: "Springfield hybrid, 2 days" -> "Hybrid 2 days",
-    /// "Springfield on-site" -> "On-site", "Remote Canada" -> "Remote".
-    public static func place(_ v: String?) -> String {
-        var s = swap(v ?? "", #"^\S+\s+hybrid,?\s*"#, "Hybrid ")
-        s = swap(s, #"^\S+\s+on-?site.*"#, "On-site")
+    /// Every job is in his home city or remote, so the home city goes: with home "Springfield",
+    /// "Springfield hybrid, 2 days" -> "Hybrid 2 days", "Springfield on-site" -> "On-site". "Remote Canada" -> "Remote".
+    /// No home, and no city is dropped.
+    public static func place(_ v: String?, home: String? = nil) -> String {
+        var s = v ?? ""
+        if let home = home?.trimmingCharacters(in: .whitespacesAndNewlines), !home.isEmpty {
+            let city = NSRegularExpression.escapedPattern(for: home)
+            s = swap(s, "^" + city + #"\s+hybrid,?\s*"#, "Hybrid ")
+            s = swap(s, "^" + city + #"\s+on-?site.*"#, "On-site")
+        }
         s = swap(s, #"^Remote\s+Canada$"#, "Remote")
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    /// His home city: the first place in his Places setting, as the Mac has it. "Springfield (hybrid), remote" -> "Springfield".
+    public static func home(_ settings: [String: String]) -> String? {
+        let first = (settings["Places"] ?? "").components(separatedBy: CharacterSet(charactersIn: ",;/\n|"))[0]
+        let words = name(swap(first, #"\s+(or|and)\s.*$"#, "")).components(separatedBy: " ")
+        let city = words.prefix { !["hybrid", "on-site", "onsite", "remote", "only", "area"].contains($0.lowercased()) }.joined(separator: " ")
+        return city.isEmpty ? nil : city
     }
     /// "Acme (Acme Pay / Acme Books)" -> "Acme".
     public static func name(_ v: String?) -> String {
@@ -157,15 +177,16 @@ public struct Glimpse: Sendable {
                 .filter { !$0.name.isEmpty && ["ready", "failed", "queued", "sending"].contains($0.state) }
             return Need(card: c, title: String((person ? c.title : Short.name(c.title)).prefix(40)), line: String((c.line ?? "").prefix(60)), people: people)
         }
+        let home = Short.home(s.settings)
         allFresh = s.fresh.filter { !$0.id.isEmpty && !$0.company.isEmpty }.prefix(8).map { j in
             JobRow(job: j, company: String(Short.name(j.company).prefix(40)), role: String(Short.name(j.role).prefix(60)), pay: Short.pay(j.pay),
-                   place: Short.place(j.place), posted: Short.age(j.posted), source: String((j.source ?? "").prefix(20)))
+                   place: Short.place(j.place, home: home), posted: Short.age(j.posted), source: String((j.source ?? "").prefix(20)))
         }
         let titled = s.preparing.filter { !$0.title.isEmpty }
         prepN = titled.filter { !$0.hasFailed }.count
         prep = titled.prefix(4).map { m in
             Prep(making: m, title: String(Short.name(m.title).prefix(40)), step: m.isMaking ? .making : m.hasFailed ? .failed : .line,
-                 started: m.startedAt, typical: min(20, max(1, (m.typical ?? 180_000) / 60_000)) * 60)
+                 started: m.startedAt, typical: min(20, max(1, ((m.typical ?? 0) > 0 ? m.typical! : 180_000) / 60_000)) * 60)
         }
     }
 
@@ -391,7 +412,7 @@ public struct Pager: Codable, Equatable, Sendable {
     public init() {}
     public func at(_ size: String, of n: Int) -> Int { min(max(0, page[size] ?? 0), max(0, n - 1)) }
     /// One more, and back round after the last, so the key never moves under his thumb.
-    public mutating func turn(_ size: String, of n: Int) { page[size] = ((page[size] ?? 0) + 1) % max(1, n) }
+    public mutating func turn(_ size: String, of n: Int) { page[size] = (at(size, of: n) + 1) % max(1, n) }
     /// Small's flip key: Needs or New. Each side starts on its first card.
     public mutating func flip(_ size: String) { new[size] = !(new[size] ?? false); page[size] = 0 }
     public mutating func settle(_ size: String, sig s: String) { if sig[size] != s { sig[size] = s; page[size] = 0 } }

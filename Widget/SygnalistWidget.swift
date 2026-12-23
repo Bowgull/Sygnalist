@@ -18,14 +18,32 @@ struct Asker: TimelineProvider {
             try? JSONEncoder().encode(newValue).write(to: keyFile, options: .atomic)
         }
     }
-    /// Which page each size is on, and small's side.
-    static let pagerFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("pages.json")
-    static var pager: Pager {
-        get { (try? Data(contentsOf: pagerFile)).flatMap { try? JSONDecoder().decode(Pager.self, from: $0) } ?? Pager() }
-        set {
-            try? FileManager.default.createDirectory(at: pagerFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? JSONEncoder().encode(newValue).write(to: pagerFile, options: .atomic)
+    /// Which page a size is on, and small's side. One file per size.
+    private static func pagerFile(_ size: String) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("pages-" + size + ".json")
+    }
+    static func pager(_ size: String) -> Pager {
+        (try? Data(contentsOf: pagerFile(size))).flatMap { try? JSONDecoder().decode(Pager.self, from: $0) } ?? Pager()
+    }
+    /// Changes the size's pager, and writes it only when something changed.
+    @discardableResult static func pager(_ size: String, _ change: (inout Pager) -> Void) -> Pager {
+        let old = pager(size)
+        var new = old
+        change(&new)
+        if new != old {
+            try? FileManager.default.createDirectory(at: pagerFile(size).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? JSONEncoder().encode(new).write(to: pagerFile(size), options: .atomic)
         }
+        return new
+    }
+    /// A page or flip tap reaches nothing: the redraw after it reads what the phone has, once.
+    private static func localFile(_ size: String) -> URL { files.appendingPathComponent("local-" + size) }
+    static func drawLocally(_ size: String) { try? Data().write(to: localFile(size)) }
+    /// True once after a page or flip tap, then cleared.
+    static func takeLocal(_ size: String) -> Bool {
+        guard FileManager.default.fileExists(atPath: localFile(size).path) else { return false }
+        try? FileManager.default.removeItem(at: localFile(size))
+        return true
     }
     static func size(_ family: WidgetFamily) -> String? {
         switch family {
@@ -73,39 +91,44 @@ struct Asker: TimelineProvider {
         var g = Glance(at: Date())
         g.key = Asker.key
         guard let mac = Asker.mac else { g.hasAddress = false; return g }
-        await Asker.send(to: mac)               // anything that waited for the Mac goes first
-        let said = (try? String(contentsOf: Asker.trail)) ?? ""
-        try? FileManager.default.removeItem(at: Asker.trail)
-        do {
-            let data = try await mac.answer(why: said)
-            g.state = try MacState.read(data)
-            try? Asker.shelf.keep(data)
-            Asker.note("read ok")
-        } catch { g.reached = false; g.state = Asker.shelf.read(); Asker.note("failed " + String(describing: error).prefix(60)) }
+        let size = family.flatMap(Asker.size)
+        // After a page or flip tap: the last answer and the taps still waiting, no network, so the page turns at once.
+        let local = size.map(Asker.takeLocal) ?? false
+        if local {
+            g.state = Asker.shelf.read()
+            g.reached = false
+            Asker.note("local " + (size ?? ""))
+        } else {
+            await Asker.send(to: mac)               // anything that waited for the Mac goes first
+            let said = (try? String(contentsOf: Asker.trail)) ?? ""
+            try? FileManager.default.removeItem(at: Asker.trail)
+            do {
+                let data = try await mac.answer(why: said)
+                g.state = try MacState.read(data)
+                try? Asker.shelf.keep(data)
+                Asker.note("read ok")
+            } catch { g.reached = false; g.state = Asker.shelf.read(); Asker.note("failed " + String(describing: error).prefix(60)) }
+        }
         g.heard = g.state?.at
         g.taps = await Asker.box.waiting
         g.seen = g.state
         g.state = g.state?.applying(g.taps, now: g.at)
-        guard let size = family.flatMap(Asker.size), let shown = g.glimpse else { return g }
+        guard let size, let shown = g.glimpse else { return g }
         // A new list goes back to the first page. A page or a flip tap brings the same list, so it stays.
-        var pager = Asker.pager
-        pager.settle(size, sig: shown.sig)
-        Asker.pager = pager
+        g.pager = Asker.pager(size) { $0.settle(size, sig: shown.sig) }
         if display.width > 0, display.height > 0 { g.size = display }
-        g.new = pager.new[size] ?? false
-        g.page = pager.page[size] ?? 0
-        // About 12 small pictures at most: the widget has about 30 MB.
-        for name in Glimpse.few(g.pictures(size)) { g.logos[name] = await logo(name, mac) }
+        // About 12 small pictures at most: the widget has about 30 MB. After a page tap only the ones already kept.
+        for name in Glimpse.few(g.pictures(size)) { g.logos[name] = await logo(name, mac, kept: local) }
         return g
     }
     static func send(to mac: Mac) async {
         let news = await box.flush(to: mac)
         for t in news.refused + news.bad { note("refused " + t.path) }
     }
-    private func logo(_ name: String, _ mac: Mac) async -> Data? {
+    private func logo(_ name: String, _ mac: Mac, kept only: Bool = false) async -> Data? {
         let file = Asker.files.appendingPathComponent(String(name.map { $0.isLetter || $0.isNumber ? $0 : "_" }))
         if let kept = try? Data(contentsOf: file) { return kept }
-        guard let data = try? await mac.picture(name), UIImage(data: data) != nil else { return nil }
+        guard !only, let data = try? await mac.picture(name), UIImage(data: data) != nil else { return nil }
         try? data.write(to: file)
         return data
     }
@@ -152,9 +175,8 @@ struct PagePress: AppIntent {
     init() {}
     init(_ size: String, of: Int) { self.size = size; self.of = of }
     func perform() async throws -> some IntentResult {
-        var p = Asker.pager
-        p.turn(size, of: of)
-        Asker.pager = p
+        Asker.drawLocally(size)
+        Asker.pager(size) { $0.turn(size, of: of) }
         return .result()
     }
 }
@@ -167,9 +189,8 @@ struct FlipPress: AppIntent {
     init() {}
     init(_ size: String) { self.size = size }
     func perform() async throws -> some IntentResult {
-        var p = Asker.pager
-        p.flip(size)
-        Asker.pager = p
+        Asker.drawLocally(size)
+        Asker.pager(size) { $0.flip(size) }
         return .result()
     }
 }

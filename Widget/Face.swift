@@ -12,8 +12,7 @@ struct Glance {
     var key = ScanKey()         // where the Scan key's two taps stand
     var seen: MacState?         // as the Mac said it, before the taps still waiting
     var taps: [Tap] = []        // waiting for the Mac: their rows show lit
-    var page = 0                // which page this size is on
-    var new = false             // small's flip key: New jobs, not Needs you
+    var pager = Pager()         // which page this size is on, and small's side
     var size = CGSize(width: 364, height: 170)
 
     /// The rows as the Claude widget drew them.
@@ -50,13 +49,11 @@ struct InterviewPlate: View {
     var iv: Interview
     var now: Date
     var body: some View {
-        let cal = Calendar.current, days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: iv.at)).day ?? 0
-        let time = Words.clock(iv.at).replacingOccurrences(of: ":00", with: "").replacingOccurrences(of: " AM", with: "am").replacingOccurrences(of: " PM", with: "pm")
-        let day = days > 0 ? iv.at.formatted(.dateTime.weekday(.abbreviated)) + " " : ""
+        let days = Words.days(from: now, to: iv.at)
         VStack(alignment: .leading, spacing: 3) {
             Text(iv.company).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(Look.cream).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 5) {
-                Text(day + time).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(Look.lilac).lineLimit(1).minimumScaleFactor(0.7)
+                Text(InterviewPlate.when(iv, now: now, short: true)).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(Look.lilac).lineLimit(1).minimumScaleFactor(0.7)
                 Group {
                     if iv.at <= now { Text("NOW") }
                     else if days > 0 { Text("\(days) " + (days == 1 ? "DAY" : "DAYS")) }
@@ -67,6 +64,15 @@ struct InterviewPlate: View {
         }
         .padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(KeyFace(fill: Look.plate, lip: 2)).accessibilityElement(children: .combine)
+    }
+}
+
+extension InterviewPlate {
+    /// "Thu 3 PM", the weekday only when it isn't today. Short: "Thu 3pm".
+    static func when(_ iv: Interview, now: Date, short: Bool) -> String {
+        let day = Words.days(from: now, to: iv.at) > 0 ? iv.at.formatted(.dateTime.weekday(.abbreviated)) + " " : ""
+        let time = Words.clock(iv.at).replacingOccurrences(of: ":00", with: "")
+        return day + (short ? time.replacingOccurrences(of: " AM", with: "am").replacingOccurrences(of: " PM", with: "pm") : time)
     }
 }
 
@@ -108,7 +114,7 @@ struct MediumFace: View {
     var keys: Keys
     var body: some View {
         let rh = floor(glance.size.height - 64 - 18 - 24 - 2), rows = glance.glimpse?.medium(scanning: glance.scanning) ?? []
-        let at = min(glance.page, max(0, rows.count - 1))
+        let at = glance.pager.at("medium", of: rows.count)
         VStack(spacing: 0) {
             GlanceTop(glance: glance, height: 40, scan: keys.scan(40)).padding(.top, 16).padding(.horizontal, 16)
             VStack(spacing: 2) {
@@ -138,7 +144,7 @@ struct MediumRow: View {
         case .work:
             if let w = g.working { OnItRow(work: w.0, more: w.more, h: h, now: glance.at, logos: glance.logos) }
         case .need(let x): NeedRow(x: x, h: h, logos: glance.logos)
-        case .failed(let p): MakingRow(p: p, h: h, now: glance.at, logos: glance.logos)
+        case .failed(let p): MakingLine(p: p, h: h, now: glance.at, logos: glance.logos)
         case .job(let j): FreshRow(job: j, h: h)
         }
     }
@@ -150,7 +156,7 @@ struct LargeFace: View {
     var keys: Keys
     var body: some View {
         let g = glance.glimpse, pages = g.map { Glimpse.pages($0.large(scanning: glance.scanning), room: Double(glance.size.height) - 64 - 16) } ?? []
-        let at = min(glance.page, max(0, pages.count - 1)), page = pages.isEmpty ? [] : pages[at], first = page.firstIndex { $0.isSection }
+        let at = glance.pager.at("large", of: pages.count), page = pages.isEmpty ? [] : pages[at], first = page.firstIndex { $0.isSection }
         VStack(spacing: 0) {
             GlanceTop(glance: glance, height: 44, scan: keys.scan(44)).padding(.top, 16).padding(.horizontal, 16)
             VStack(alignment: .leading, spacing: Glimpse.gap) {
@@ -207,7 +213,7 @@ struct LargeBlock: View {
                     }
                 }
             }
-        case .prep(let p): MakingRow(p: p, h: h, dark: true, now: glance.at, logos: logos)
+        case .prep(let p): MakingLine(p: p, h: h, dark: true, now: glance.at, logos: logos)
         case .job(let j): JobLine(job: j, g: g, keys: keys, logos: logos)
         case .empty(let words, let icon): EmptyRow(h: h, icon: icon == "binoculars" ? .binoculars : .check, words: words)
         }
@@ -315,8 +321,8 @@ struct SmallFace: View {
     var glance: Glance
     var keys: Keys
     var body: some View {
-        let g = glance.glimpse, iv = glance.state?.interview(now: glance.at), new = glance.new
-        let list = g?.small(new: new, interview: iv != nil) ?? [], at = min(glance.page, max(0, list.count - 1)), rh = glance.size.height - 64
+        let g = glance.glimpse, iv = glance.state?.interview(now: glance.at), new = glance.pager.new["small"] ?? false
+        let list = g?.small(new: new, interview: iv != nil) ?? [], at = glance.pager.at("small", of: list.count), rh = glance.size.height - 64
         let word = new ? "New \(g?.fresh.count ?? 0)" : "Needs \((g?.needs.count ?? 0) + (iv == nil ? 0 : 1))"
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
@@ -364,7 +370,7 @@ struct SmallSlip: View {
                         if iv.at <= now { Text("NOW") } else if days > 0 { Text("\(days) " + (days == 1 ? "DAY" : "DAYS")) } else { Text(timerInterval: now...iv.at, countsDown: true) }
                     }
                     .font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundColor(Look.gold).lineLimit(1)
-                    Words1(text: (days > 0 ? iv.at.formatted(.dateTime.weekday(.abbreviated)) + " " : "") + Words.clock(iv.at), ink: Look.lilac)
+                    Words1(text: InterviewPlate.when(iv, now: now, short: false), ink: Look.lilac)
                 }
             }
         case .need(let x):
@@ -401,10 +407,10 @@ extension Glance {
         switch size {
         case "medium":
             let rows = g.medium(scanning: scanning)
-            return rows.isEmpty ? [] : g.pictures(rows[min(page, rows.count - 1)])
+            return rows.isEmpty ? [] : g.pictures(rows[pager.at(size, of: rows.count)])
         case "large":
             let pages = Glimpse.pages(g.large(scanning: scanning), room: Double(self.size.height) - 64 - 16)
-            return pages.isEmpty ? [] : pages[min(page, pages.count - 1)].flatMap { g.pictures($0) }
+            return pages.isEmpty ? [] : pages[pager.at(size, of: pages.count)].flatMap { g.pictures($0) }
         default: return []
         }
     }

@@ -270,7 +270,7 @@ struct NeedRow: View {
 }
 
 /// A job being made: its logo, what is being made with a clock, and a bar. The others wait In line.
-struct MakingRow: View {
+struct MakingLine: View {
     var p: Glimpse.Prep
     var h: CGFloat
     var dark = false
@@ -356,7 +356,7 @@ struct TrailRow: View {
                     }
                 }
                 .frame(width: 216, height: 16).accessibilityLabel("Boards")
-                Bar(from: from, typical: min(2400, max(180, scan.typical)), tint: Look.plum).accessibilityLabel("Scan under way")
+                Bar(from: from, typical: scan.timed ? min(2400, max(180, scan.typical)) : 8 * 60, tint: Look.plum).accessibilityLabel("Scan under way")
             }
         }
     }

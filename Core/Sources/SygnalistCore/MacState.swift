@@ -113,6 +113,8 @@ public struct Scan: Decodable, Equatable, Sendable {
     public var started: Date?
     public var finished: Date?
     public var typical: TimeInterval = 2400
+    /// The Mac said how long its last scan took. Without it `typical` is only a guess.
+    public var timed = false
     public var stopping = false
     public var error: String?
     public var isRunning: Bool { status == .scanning }
@@ -128,7 +130,9 @@ public struct Scan: Decodable, Equatable, Sendable {
         found = max(0, c.soft(Int.self, .found) ?? 0)
         started = c.date(.started)
         finished = c.date(.finished)
-        typical = (c.soft(Double.self, .typical) ?? 2_400_000) / 1000
+        let took = c.soft(Double.self, .typical)
+        timed = (took ?? 0) > 0
+        typical = (took ?? 2_400_000) / 1000
         stopping = c.soft(Bool.self, .stopping) ?? false
         error = c.soft(String.self, .error).nonEmpty
     }
