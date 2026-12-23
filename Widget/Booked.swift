@@ -70,10 +70,10 @@ struct BookedMedium: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Booked.title(iv, now: now)).font(Booked.font(17, .heavy)).foregroundColor(Look.ink).lineLimit(1).minimumScaleFactor(0.7)
                     Text(today ? iv.time() + (iv.who.map { " · " + $0 } ?? "") : iv.dayAndTime())
-                        .font(Booked.font(13, .semibold)).foregroundColor(Booked.ink).lineLimit(today ? 2 : 1).minimumScaleFactor(0.8)
+                        .font(Booked.font(13, .semibold)).foregroundColor(Booked.ink).lineLimit(today ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     // On the day the story wraps instead of cutting off (the approved mockup, 2026-12-23).
                     if let third = today ? iv.lead.map({ "Lead with: " + $0 }) : iv.who.map({ "with " + $0 }) {
-                        Text(third).font(Booked.font(13)).foregroundColor(Look.brown).lineLimit(today ? 2 : 1).minimumScaleFactor(0.8)
+                        Text(third).font(Booked.font(13)).foregroundColor(Look.brown).lineLimit(today ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
