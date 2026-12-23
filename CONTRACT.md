@@ -16,6 +16,7 @@ JSON, not trimmed (`state` alone is the widget's, 16 KB at most, and has no peop
 | `fresh[]` *always* | new jobs, in the order to show them (the Mac sorts, the phone never does): `id`, `company`, `role`, `pay`, `where`, `posted`, `how`, `why`, `url`, `logo`, `source`, `agency` |
 | `pipeline` *always* | `counts{}` and `stages{}` of rows. `toApply` holds bare ids, not rows |
 | `next` | the next interview: `company`, `role`, `at`, `joinUrl`, `who`, `about`, `stories[]`, `ask[]` |
+| `later` | the interviews after `next`, soonest first, up to 5: `company`, `role`, `at`, `who` |
 | `folk[]` | people he asked or knows: `id`, `name`, `title`, `co`, `home`, `state` (asked, yes, wrote, back), `logo`, days `asked` `yes` `wrote` `back` `answered`, words `text` `reply` `answer`. Companies that said no or were dropped are already left out. Anyone past `asked` at a company with no application makes it a company of its own, "Talking" on the pipeline |
 | `line` | what the Mac is on and what waits: `rows[]` of `id` `k` `t` `s` `logo` `typical` `t0`, `paused`, `stopping`. The one running is first and the only one with `t0` (when it began) |
 | `agencies[]` | who finds him jobs, last spoke first: `k` ("ag" and a key), `name`, `logo`, `signed`, `at`, `folk[]` of `name` `title` `at`, `jobs[]` of `k` `name` `role` `logo` `at`, `story[]` of `at` `t` `them` |
